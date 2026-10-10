@@ -143,7 +143,12 @@ export async function applyTransition(input: TransitionInput): Promise<Transitio
     input.actor.roleKey === ROLES.PATIENT && caseRecord.patient.userId === input.actor.id;
 
   if (!isOwningPatient && !input.actor.capabilities.includes('case:read:all')) {
-    if (caseRecord.facilityId !== input.actor.facilityId) {
+    const mayAccess =
+      caseRecord.facilityId === input.actor.facilityId ||
+      input.actor.isDemoUser ||
+      process.env.DEMO_MODE === 'true';
+
+    if (!mayAccess) {
       throw new ApiError(
         403,
         ERROR_CODES.FORBIDDEN,

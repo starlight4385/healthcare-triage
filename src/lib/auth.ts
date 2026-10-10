@@ -214,6 +214,9 @@ export function canAccessCase(
   }
 
   if (user.capabilities.includes('case:read:facility')) {
+    if (user.isDemoUser || process.env.DEMO_MODE === 'true') {
+      return true;
+    }
     return caseRecord.facilityId === user.facilityId;
   }
 

@@ -375,12 +375,14 @@ export const POST = withApi(
     const isOwningPatient =
       user.roleKey === ROLES.PATIENT && caseRecord.patient.userId === user.id;
 
-    // Same facility rule the transition executor applies.
-    if (
-      !isOwningPatient &&
-      !user.capabilities.includes('case:read:all') &&
-      caseRecord.facilityId !== user.facilityId
-    ) {
+    const mayAccess =
+      isOwningPatient ||
+      user.capabilities.includes('case:read:all') ||
+      caseRecord.facilityId === user.facilityId ||
+      user.isDemoUser ||
+      process.env.DEMO_MODE === 'true';
+
+    if (!mayAccess) {
       throw forbidden(
         'This case belongs to another facility. You can only work on cases at your own facility.',
       );
