@@ -18,6 +18,7 @@ import {
   type AiResult,
   type StructuredReport,
 } from '@/services/mistralService';
+import { isGroqConfigured } from '@/services/groqService';
 import {
   ERROR_CODES,
   failure,
@@ -215,7 +216,8 @@ export const POST = withApi(
      * source of truth and is never touched by this step.
      */
     let structuredSummary: StructuredSummaryPayload | null = null;
-    if (isSuccess && isMistralConfigured() && outcome.text.trim()) {
+    const canStructure = (isMistralConfigured() || isGroqConfigured()) && outcome.text.trim().length > 0;
+    if (isSuccess && canStructure) {
       try {
         const summary: AiResult<StructuredReport> = await summarizeReport(outcome.text, {
           reportLabel: report.label ?? report.originalName,

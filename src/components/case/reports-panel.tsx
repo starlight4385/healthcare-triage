@@ -48,6 +48,7 @@ import {
 } from '@/lib/constants';
 import { parseJsonObject } from '@/lib/json';
 import { formatBytes, formatDateTime } from '@/lib/utils';
+import { FormattedOcrViewer } from '@/components/case/formatted-ocr-viewer';
 import type { CaseDetail } from '@/server/queries';
 
 /**
@@ -467,9 +468,9 @@ export function ReportsPanel({
                         ) : null}
                       </div>
                       {ocr.rawText.trim().length > 0 ? (
-                        <pre className="mt-2 max-h-64 overflow-auto scroll-slim whitespace-pre-wrap rounded-lg border border-card-border bg-card p-3 font-mono text-[11px] leading-relaxed shadow-xs">
-                          {ocr.rawText}
-                        </pre>
+                        <div className="mt-2">
+                          <FormattedOcrViewer rawText={ocr.rawText} model={ocr.model} />
+                        </div>
                       ) : (
                         <p className="mt-2 rounded-lg border border-dashed border-border p-3 text-[11px] text-muted-foreground">
                           {ocr.status === OCR_STATUS.FAILED
