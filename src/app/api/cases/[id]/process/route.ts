@@ -706,10 +706,9 @@ export const POST = withApi(
         await tx.missingInfoItem.deleteMany({
           where: { caseId: id, status: 'OPEN', source: 'AI_ASSISTED' },
         });
-        const rows = [];
-        for (const item of data.missingInformation) {
-          rows.push(
-            await tx.missingInfoItem.create({
+        return Promise.all(
+          data.missingInformation.map((item) =>
+            tx.missingInfoItem.create({
               data: {
                 caseId: id,
                 label: item.label,
@@ -719,9 +718,8 @@ export const POST = withApi(
                 status: 'OPEN',
               },
             }),
-          );
-        }
-        return rows;
+          ),
+        );
       });
 
       // (g) Follow-up questions: only genuinely new question texts are added,
@@ -794,11 +792,9 @@ export const POST = withApi(
         await tx.timelineEvent.deleteMany({
           where: { caseId: id, source: SOURCE.AI_EXTRACTION },
         });
-        const rows = [];
-        let index = 0;
-        for (const event of data.timeline) {
-          rows.push(
-            await tx.timelineEvent.create({
+        return Promise.all(
+          data.timeline.map((event, index) =>
+            tx.timelineEvent.create({
               data: {
                 caseId: id,
                 orderIndex: humanTimelineCount + index,
@@ -809,10 +805,8 @@ export const POST = withApi(
                 isVerified: false,
               },
             }),
-          );
-          index += 1;
-        }
-        return rows;
+          ),
+        );
       });
 
       // (j)–(m) THE SAFETY LAYER — the same deterministic step the
@@ -851,68 +845,68 @@ export const POST = withApi(
         select: { status: true, workflowState: true, triageCategory: true, priority: true },
       });
 
-      // (n) The AI-assisted work is recorded with its provenance.
-      await recordAudit({
-        caseId: id,
-        actor,
-        action: AUDIT_ACTIONS.AI_SUMMARY_GENERATED,
-        entityType: 'AISummary',
-        entityId: summary.id,
-        summary: `AI generated a case summary (${meta.model ?? 'model unknown'}, prompt ${meta.promptVersion})`,
-        newValue: { summaryText: summary.summaryText },
-        metadata: {
-          model: meta.model ?? null,
-          promptVersion: meta.promptVersion,
-          latencyMs: meta.latencyMs,
-          tokensUsed: meta.tokensUsed ?? null,
-          safetyViolations: meta.safety.violations,
-        },
-        ipAddress,
-        userAgent,
-      });
-
-      await recordAudit({
-        caseId: id,
-        actor,
-        action: AUDIT_ACTIONS.AI_EXTRACTION,
-        entityType: 'Case',
-        entityId: id,
-        summary: `AI extraction stored ${createdSymptoms.length} symptom(s), ${createdTimeline.length} timeline event(s), ${createdMissingInfo.length} missing-information item(s) and ${createdQuestions.length} follow-up question(s) — all requiring human verification`,
-        metadata: {
-          symptoms: createdSymptoms.map((s) => s.name),
-          timelineEvents: createdTimeline.map((t) => t.label),
-          missingInformation: createdMissingInfo.map((m) => m.label),
-          followUpQuestions: createdQuestions.length,
-          reportsUsed: reportTexts.length,
-          model: meta.model ?? null,
-        },
-        ipAddress,
-        userAgent,
-      });
-
-      await recordAudit({
-        caseId: id,
-        actor,
-        action: AUDIT_ACTIONS.TRIAGE_CATEGORY_CHANGED,
-        entityType: 'Case',
-        entityId: id,
-        summary: `Workflow category set to ${merged.category} by the deterministic safety layer (${ruleResult.matches.length} configured warning-sign rule(s) matched)`,
-        previousValue: {
-          triageCategory: caseRecord.triageCategory,
-          priority: caseRecord.priority,
-        },
-        newValue: { triageCategory: merged.category, priority: finalPriority },
-        metadata: {
-          method: 'RULE_ENGINE',
-          matchedRules: ruleResult.matches.map((m) => m.ruleId),
-          isEmergency: ruleResult.isEmergency,
-          statement: ruleResult.statement,
-          aiSuggestedCategory: data.suggestedCategory ?? null,
-          cappedByRules: merged.cappedByRules,
-        },
-        ipAddress,
-        userAgent,
-      });
+      // (n) The AI-assisted work is recorded with its provenance concurrently.
+      await Promise.all([
+        recordAudit({
+          caseId: id,
+          actor,
+          action: AUDIT_ACTIONS.AI_SUMMARY_GENERATED,
+          entityType: 'AISummary',
+          entityId: summary.id,
+          summary: `AI generated a case summary (${meta.model ?? 'model unknown'}, prompt ${meta.promptVersion})`,
+          newValue: { summaryText: summary.summaryText },
+          metadata: {
+            model: meta.model ?? null,
+            promptVersion: meta.promptVersion,
+            latencyMs: meta.latencyMs,
+            tokensUsed: meta.tokensUsed ?? null,
+            safetyViolations: meta.safety.violations,
+          },
+          ipAddress,
+          userAgent,
+        }),
+        recordAudit({
+          caseId: id,
+          actor,
+          action: AUDIT_ACTIONS.AI_EXTRACTION,
+          entityType: 'Case',
+          entityId: id,
+          summary: `AI extraction stored ${createdSymptoms.length} symptom(s), ${createdTimeline.length} timeline event(s), ${createdMissingInfo.length} missing-information item(s) and ${createdQuestions.length} follow-up question(s) — all requiring human verification`,
+          metadata: {
+            symptoms: createdSymptoms.map((s) => s.name),
+            timelineEvents: createdTimeline.map((t) => t.label),
+            missingInformation: createdMissingInfo.map((m) => m.label),
+            followUpQuestions: createdQuestions.length,
+            reportsUsed: reportTexts.length,
+            model: meta.model ?? null,
+          },
+          ipAddress,
+          userAgent,
+        }),
+        recordAudit({
+          caseId: id,
+          actor,
+          action: AUDIT_ACTIONS.TRIAGE_CATEGORY_CHANGED,
+          entityType: 'Case',
+          entityId: id,
+          summary: `Workflow category set to ${merged.category} by the deterministic safety layer (${ruleResult.matches.length} configured warning-sign rule(s) matched)`,
+          previousValue: {
+            triageCategory: caseRecord.triageCategory,
+            priority: caseRecord.priority,
+          },
+          newValue: { triageCategory: merged.category, priority: finalPriority },
+          metadata: {
+            method: 'RULE_ENGINE',
+            matchedRules: ruleResult.matches.map((m) => m.ruleId),
+            isEmergency: ruleResult.isEmergency,
+            statement: ruleResult.statement,
+            aiSuggestedCategory: data.suggestedCategory ?? null,
+            cappedByRules: merged.cappedByRules,
+          },
+          ipAddress,
+          userAgent,
+        }),
+      ]);
 
       return ok({
         case: {
