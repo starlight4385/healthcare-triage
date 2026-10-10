@@ -573,9 +573,21 @@ export const POST = withApi(
       //     misfire per run and failed the whole pipeline whenever any one of
       //     them did; a single call with targeted top-ups below is both faster
       //     and dramatically more reliable.
-      const extraction = localConfigured
-        ? await extractStructuredCaseLocal(caseInput)
-        : await extractStructuredCase(caseInput);
+      let extraction;
+      if (localConfigured) {
+        try {
+          extraction = await extractStructuredCaseLocal(caseInput);
+        } catch (localErr) {
+          console.warn('[process] Local AI extraction failed, falling back to cloud AI:', localErr);
+          if (aiConfigured) {
+            extraction = await extractStructuredCase(caseInput);
+          } else {
+            throw localErr;
+          }
+        }
+      } else {
+        extraction = await extractStructuredCase(caseInput);
+      }
       let data = extraction.data;
       const meta = extraction.meta;
 

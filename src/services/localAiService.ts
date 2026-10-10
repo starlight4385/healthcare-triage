@@ -40,7 +40,8 @@ const CONFIG = {
     return (process.env.LOCAL_AI_URL ?? 'http://127.0.0.1:8000').trim();
   },
   get enabled(): boolean {
-    return (process.env.LOCAL_AI_ENABLED ?? 'true').trim().toLowerCase() !== 'false';
+    if (process.env.VERCEL) return false;
+    return process.env.LOCAL_AI_ENABLED === 'true';
   },
   timeoutMs: 15_000,
 };

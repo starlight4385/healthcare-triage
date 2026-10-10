@@ -144,9 +144,21 @@ export const POST = withApi(async (request: Request) => {
     );
   }
 
-  const extraction = localConfigured
-    ? await extractStructuredCaseLocal(caseInput)
-    : await extractStructuredCase(caseInput);
+  let extraction;
+  if (localConfigured) {
+    try {
+      extraction = await extractStructuredCaseLocal(caseInput);
+    } catch (localErr) {
+      console.warn('[intake-analyze] Local AI extraction failed, falling back to cloud AI:', localErr);
+      if (aiConfigured) {
+        extraction = await extractStructuredCase(caseInput);
+      } else {
+        throw localErr;
+      }
+    }
+  } else {
+    extraction = await extractStructuredCase(caseInput);
+  }
   let data = extraction.data;
   // Cloud-only top-ups, identical to the processing route: when the primary
   // response is thin on one view, one targeted retry fills it. A failed
