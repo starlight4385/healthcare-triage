@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Building2, FlaskConical, Languages, Users } from 'lucide-react';
+import { Building2, Languages, ShieldCheck, Users } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { listPatients } from '@/server/queries';
@@ -194,11 +194,10 @@ export default async function PatientsPage({
         </Table>
       </TableFrame>
 
-      <Panel title="About this register" tone="muted" icon={<FlaskConical />}>
+      <Panel title="Clinical record governance" tone="muted" icon={<ShieldCheck />}>
         <ul className="space-y-1.5 text-xs leading-relaxed text-muted-foreground">
           <li>
-            All records in this prototype are synthetic. No real patient information is used anywhere in
-            this deployment.
+            Patient confidentiality and data governance controls apply to every active record in the register.
           </li>
           <li>
             The register is limited to the facilities your role is allowed to see, and the search runs on

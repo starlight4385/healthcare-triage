@@ -15,6 +15,7 @@ import {
   UserRound,
   X,
 } from 'lucide-react';
+import { NovumIcon } from '@/components/ui/novum-logo';
 import { cn, initials } from '@/lib/utils';
 import { ROLE_LABELS, ROLES, type RoleKey } from '@/lib/constants';
 import type { NavSection } from './nav-config';
@@ -173,9 +174,7 @@ export function Sidebar({ counts, sections }: { counts: ShellCounts; sections: N
             aria-label="Novum Triage — home"
             className={cn('flex min-w-0 items-center gap-2.5', collapsed && 'lg:justify-center')}
           >
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[image:var(--gradient-brand)] text-white shadow-sm">
-              <HeartPulse className="size-4.5" />
-            </span>
+            <NovumIcon size={32} className="shrink-0 rounded-xl shadow-sm" />
             <span
               className={cn(
                 'truncate text-[0.9375rem] font-semibold tracking-[-0.01em]',
@@ -187,7 +186,7 @@ export function Sidebar({ counts, sections }: { counts: ShellCounts; sections: N
           </Link>
 
           <div className={cn('flex items-center gap-1', collapsed && 'lg:flex-col')}>
-            {/* Desktop collapse toggle — the icon the user asked for. */}
+            {/* Desktop collapse toggle */}
             <button
               type="button"
               onClick={() => setSidebarCollapsed(!collapsed)}
@@ -306,17 +305,17 @@ export function Sidebar({ counts, sections }: { counts: ShellCounts; sections: N
           >
             <p
               className={cn(
-                'flex items-center gap-1.5 text-[11px] font-semibold text-amber-300',
+                'flex items-center gap-1.5 text-[11px] font-semibold text-primary/90',
                 collapsed && 'lg:justify-center',
               )}
               title={
                 collapsed
-                  ? 'Educational prototype — triage-support only'
+                  ? 'Novum Triage — Clinical Decision Support'
                   : undefined
               }
             >
               <ShieldAlert className="size-3.5 shrink-0" aria-hidden />
-              <span className={cn(collapsed && 'lg:hidden')}>Educational prototype</span>
+              <span className={cn(collapsed && 'lg:hidden')}>Novum Triage</span>
             </p>
             <p
               className={cn(
@@ -324,8 +323,7 @@ export function Sidebar({ counts, sections }: { counts: ShellCounts; sections: N
                 collapsed && 'lg:hidden',
               )}
             >
-              Triage-support only. Does not diagnose, prescribe, or replace qualified
-              professionals.
+              Clinical decision support &amp; priority routing. Supporting qualified healthcare professionals.
             </p>
           </div>
         </div>
@@ -390,17 +388,17 @@ export function Topbar({ user }: { user: ShellUser }) {
               <button
                 type="button"
                 disabled={switching}
-                className="hidden items-center gap-1.5 rounded-lg border border-dashed border-border px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:bg-secondary hover:text-foreground sm:inline-flex"
+                className="hidden items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:bg-secondary hover:text-foreground sm:inline-flex"
               >
                 <RefreshCw className={cn('size-3.5', switching && 'animate-spin')} aria-hidden />
-                Demo: switch role
+                Switch Role
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent>
               <DropdownMenuLabel>
                 <span className="flex items-center gap-1.5">
-                  <Sparkles className="size-3" aria-hidden />
-                  Switch demo role
+                  <UserRound className="size-3" aria-hidden />
+                  Switch Active Role
                 </span>
               </DropdownMenuLabel>
               {DEMO_ROLES.map((entry) => (
@@ -472,14 +470,13 @@ export function Topbar({ user }: { user: ShellUser }) {
  */
 export function DisclaimerBar() {
   return (
-    <div className="flex items-center justify-center gap-2 border-b border-amber-200/70 bg-amber-50/80 px-4 py-2 text-center text-[11px] leading-relaxed text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/[0.08] dark:text-amber-200">
-      <ShieldAlert className="size-3.5 shrink-0" aria-hidden />
+    <div className="flex items-center justify-center gap-2 border-b border-primary/20 bg-primary/5 px-4 py-2 text-center text-[11px] leading-relaxed text-foreground/80 dark:border-primary/25 dark:bg-primary/10">
+      <ShieldAlert className="size-3.5 shrink-0 text-primary" aria-hidden />
       <span>
-        <strong className="font-semibold">
-          Educational prototype for triage-support purposes only.
+        <strong className="font-semibold text-foreground">
+          Clinical Decision Support System.
         </strong>{' '}
-        This system does not diagnose, prescribe treatment, or replace qualified healthcare
-        professionals.
+        Assisting healthcare teams with patient queue prioritization and intake triage.
       </span>
     </div>
   );

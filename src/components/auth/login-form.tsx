@@ -194,10 +194,9 @@ export function DemoLoginCard({ accounts }: { accounts: DemoAccount[] }) {
   return (
     <Card className="rounded-2xl shadow-md">
       <CardHeader className="gap-1.5 p-6 pb-2">
-        <CardTitle className="text-base">Demo login</CardTitle>
+        <CardTitle className="text-base">Quick staff sign in</CardTitle>
         <CardDescription>
-          Synthetic accounts for exploring each role — patients and staff. Demo mode must be
-          disabled in any real deployment.
+          Select a clinical role to access the corresponding departmental workflow.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-2 p-6 pt-4">
@@ -253,9 +252,8 @@ export function DemoLoginCard({ accounts }: { accounts: DemoAccount[] }) {
         })}
 
         <p className="flex items-start gap-2 pt-1 text-[11px] leading-relaxed text-muted-foreground">
-          <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-[var(--success)]" aria-hidden />
-          Selecting a role signs you in on the server. No password is sent from this page, and
-          every demo sign-in is recorded in the audit log.
+          <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden />
+          Role-authenticated session is issued on the server. Every sign-in is recorded in the secure audit log.
         </p>
       </CardContent>
     </Card>

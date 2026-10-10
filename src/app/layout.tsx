@@ -22,7 +22,12 @@ export const metadata: Metadata = {
     template: '%s · Novum Triage',
   },
   description:
-    'Human-in-the-loop triage support for government hospitals, PHCs, health camps and clinics. Educational prototype — does not diagnose, prescribe, or replace qualified healthcare professionals.',
+    'Intelligent clinical triage support and patient intake for healthcare facilities, government hospitals, and clinics. Assisting qualified healthcare professionals.',
+  icons: {
+    icon: '/icon.svg',
+    shortcut: '/icon.svg',
+    apple: '/icon.svg',
+  },
 };
 
 export const viewport: Viewport = {

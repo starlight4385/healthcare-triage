@@ -157,7 +157,7 @@ export function CaseHeader({ caseRecord }: { caseRecord: CaseDetail }) {
                     'group inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset transition-all duration-150 hover:opacity-90 cursor-pointer shadow-xs',
                     triageColorInfo.badgeClass,
                   )}
-                  title="Click to view Gemini Triage Acuity Assessment"
+                  title="Click to view Triage Acuity Assessment"
                 >
                   <span className={cn('size-2 rounded-full', triageColorInfo.dotClass)} />
                   <Sparkles className="size-3 opacity-70" />
@@ -165,13 +165,13 @@ export function CaseHeader({ caseRecord }: { caseRecord: CaseDetail }) {
                   <Info className="size-3 opacity-50 transition-opacity group-hover:opacity-100" />
                 </button>
 
-                {/* Gemini Color Rationale Popover */}
+                {/* Triage Color Rationale Popover */}
                 {showColorPopover && (
                   <div className="absolute left-0 top-full z-30 mt-2 w-80 rounded-2xl border border-border bg-card p-4 shadow-xl ring-1 ring-black/5 animate-in fade-in zoom-in-95 duration-150">
                     <div className="flex items-center justify-between border-b border-border/60 pb-2">
                       <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
                         <span className={cn('size-2.5 rounded-full', triageColorInfo.dotClass)} />
-                        <span>Gemini Triage Color Analysis</span>
+                        <span>Clinical Acuity Assessment</span>
                       </div>
                       <span className="text-[10px] uppercase font-bold text-muted-foreground">
                         Level {triageColorInfo.urgencyLevel}

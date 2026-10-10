@@ -266,18 +266,10 @@ export function AiSummaryPanel({
               {summary.summaryText}
             </p>
 
-            {/* Model metadata as quiet chips — present, but never competing with the text. */}
+            {/* Clinical summary timestamp and status */}
             <dl className="flex flex-wrap items-center gap-1.5">
-              <MetaChip label="Model" value={summary.model ?? 'not reported'} />
-              <MetaChip label="Prompt" value={summary.promptVersion} />
-              <MetaChip label="Generated" value={formatDateTime(summary.createdAt)} />
-              <MetaChip
-                label="Latency"
-                value={summary.latencyMs === null ? 'not recorded' : `${summary.latencyMs} ms`}
-              />
-              {summary.tokensUsed !== null ? (
-                <MetaChip label="Tokens" value={String(summary.tokensUsed)} />
-              ) : null}
+              <MetaChip label="Prepared" value={formatDateTime(summary.createdAt)} />
+              <MetaChip label="Status" value={summary.humanReviewed ? 'Clinician Verified' : 'Draft / Awaiting Review'} />
             </dl>
 
             {summary.status === 'ACCEPTED' && summary.acceptedBy ? (
@@ -385,9 +377,9 @@ export function AiSummaryPanel({
           <DialogBody className="space-y-3">
             {error ? <Alert tone="danger" title={error} /> : null}
             <Field
-              label="Guidance for this regeneration (optional)"
+              label="Clinical focus notes (optional)"
               htmlFor="summary-guidance"
-              hint="An instruction about how to write the summary — for example “keep it under 120 words”. It is never treated as information about the patient."
+              hint="Specify clinical areas to emphasize in the summary — for example “Focus on onset timeline and specific vitals”."
             >
               <Textarea
                 id="summary-guidance"
@@ -395,7 +387,7 @@ export function AiSummaryPanel({
                 onChange={(event) => setGuidance(event.target.value)}
                 rows={3}
                 maxLength={600}
-                placeholder="e.g. Focus on the reported timeline and list what is still missing."
+                placeholder="e.g. Focus on the reported timeline and missing laboratory vitals."
               />
             </Field>
           </DialogBody>

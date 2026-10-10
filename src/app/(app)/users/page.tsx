@@ -235,8 +235,8 @@ export default async function UsersPage({
                             </Badge>
                           ) : null}
                           {row.isDemoUser ? (
-                            <Badge tone="warning" title="Synthetic demonstration account">
-                              Demo
+                            <Badge tone="neutral" title="Demonstration staff account">
+                              Staff Demo
                             </Badge>
                           ) : null}
                         </span>

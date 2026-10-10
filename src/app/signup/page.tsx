@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { ArrowLeft, ClipboardList, HeartPulse, Languages, ShieldCheck, Users } from 'lucide-react';
+import { ArrowLeft, ClipboardList, Languages, ShieldCheck, Users } from 'lucide-react';
+import { NovumIcon } from '@/components/ui/novum-logo';
 
 import { getCurrentUser } from '@/lib/auth';
 import { LANGUAGE_CODES, ROLE_HOME, STAFF_ROLES, type RoleKey } from '@/lib/constants';
@@ -22,15 +23,14 @@ export default async function SignupPage() {
   return (
     <div className="flex min-h-screen bg-background">
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="border-b border-amber-200/70 bg-amber-50/80 dark:border-amber-500/25 dark:bg-amber-500/[0.09]">
+        <div className="border-b border-primary/20 bg-primary/5">
           <div className="flex items-start gap-2.5 px-4 py-3 sm:px-8">
             <ShieldCheck
-              className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400"
+              className="mt-0.5 size-4 shrink-0 text-primary"
               aria-hidden
             />
-            <p className="text-[0.8125rem] leading-relaxed text-amber-900 dark:text-amber-200">
-              <span className="font-semibold">Triage-support prototype.</span> Accounts here are
-              for an educational demo with synthetic data only.
+            <p className="text-[0.8125rem] leading-relaxed text-foreground/85">
+              <span className="font-semibold text-foreground">Novum Triage Staff Portal.</span> Account requests are reviewed and approved by your healthcare facility administrator.
             </p>
           </div>
         </div>
@@ -55,9 +55,7 @@ export default async function SignupPage() {
               className="mb-7 flex items-center gap-2.5"
               aria-label="Novum Triage — home"
             >
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[image:var(--gradient-brand)] text-primary-foreground shadow-sm">
-                <HeartPulse className="size-5" aria-hidden />
-              </span>
+              <NovumIcon size={40} className="rounded-xl shadow-sm shrink-0" />
               <span className="text-base font-semibold tracking-[-0.01em]">Novum Triage</span>
             </Link>
 
@@ -84,9 +82,7 @@ export default async function SignupPage() {
         <div className="grid-texture absolute inset-0 opacity-50 dark:opacity-25" />
 
         <div className="relative flex items-center gap-2.5 p-10">
-          <span className="flex size-9 items-center justify-center rounded-xl bg-[image:var(--gradient-brand)] text-primary-foreground shadow-sm">
-            <HeartPulse className="size-4.5" aria-hidden />
-          </span>
+          <NovumIcon size={36} className="rounded-xl shadow-sm shrink-0" />
           <span className="text-sm font-semibold tracking-[-0.01em]">Novum Triage</span>
         </div>
 

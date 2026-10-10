@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { HeartPulse, ShieldCheck, UserRound } from 'lucide-react';
+import { ShieldCheck, UserRound } from 'lucide-react';
+import { NovumIcon } from '@/components/ui/novum-logo';
 
 import { TRIAGE_DISCLAIMER } from '@/lib/constants';
 
@@ -21,9 +22,7 @@ export default function PortalLayout() {
       <header className="glass sticky top-0 z-30 border-b border-border">
         <div className="mx-auto flex min-h-16 max-w-2xl items-center justify-between gap-2 px-4 py-2.5">
           <Link href="/" className="flex min-w-0 items-center gap-2.5">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[image:var(--gradient-brand)] text-primary-foreground shadow-sm">
-              <HeartPulse className="size-5" aria-hidden />
-            </span>
+            <NovumIcon size={38} className="rounded-xl shadow-sm shrink-0" />
             <span className="min-w-0">
               <span className="block truncate text-[0.9375rem] font-semibold tracking-[-0.01em]">
                 Novum Triage
@@ -36,9 +35,9 @@ export default function PortalLayout() {
         </div>
       </header>
 
-      <div className="border-b border-amber-200/70 bg-amber-50/80 dark:border-amber-500/25 dark:bg-amber-500/[0.09]">
-        <p className="mx-auto flex max-w-2xl items-start gap-2 px-4 py-2.5 text-[11px] leading-relaxed text-amber-900 dark:text-amber-200">
-          <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
+      <div className="border-b border-primary/20 bg-primary/5">
+        <p className="mx-auto flex max-w-2xl items-start gap-2 px-4 py-2.5 text-[11px] leading-relaxed text-foreground/85">
+          <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden />
           <span>{TRIAGE_DISCLAIMER}</span>
         </p>
       </div>
@@ -88,7 +87,7 @@ export default function PortalLayout() {
       <footer className="border-t border-border bg-card px-4 py-6">
         <div className="mx-auto max-w-2xl space-y-1.5 text-center text-[11px] leading-relaxed text-muted-foreground">
           <p className="font-medium text-foreground">Questions? Contact your health centre.</p>
-          <p>Educational prototype · synthetic demo data only.</p>
+          <p>Novum Triage · Clinical Decision Support System.</p>
         </div>
       </footer>
     </div>

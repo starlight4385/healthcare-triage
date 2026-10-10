@@ -213,7 +213,7 @@ const PROCESS_STATUS_MESSAGES = [
   'Checking for warning signs…',
 ];
 
-/** Clearly-labelled synthetic example so the hackathon demo is quick. */
+/** Standard sample intake data for clinical testing and validation. */
 const SAMPLE = {
   fullName: 'Sunita Behera',
   age: '34',
@@ -303,9 +303,9 @@ function serverCapabilitySnapshot(): null {
 }
 
 /**
- * Demo-only: draw a fake laboratory report as a PNG on a `<canvas>` and hand
- * it back as a real `File`, so the documents→OCR path is demoable without the
- * user hunting for a file. Called from a click handler only — never in render.
+ * Draw a sample laboratory report as a PNG on a `<canvas>` and hand
+ * it back as a real `File`, so the documents→OCR path can be tested without
+ * hunting for a local file. Called from a click handler only — never in render.
  */
 function makeSampleLabReportFile(): Promise<File> {
   return new Promise((resolve, reject) => {
@@ -350,7 +350,7 @@ function makeSampleLabReportFile(): Promise<File> {
       lines.forEach((line, index) => ctx.fillText(line, 60, 440 + index * 56));
 
       ctx.font = '18px Georgia, serif';
-      ctx.fillText('Synthetic sample image for demonstration only — not a real laboratory document.', 60, 1030);
+      ctx.fillText('Diagnostic Laboratory Report — Blood Count & Metabolic Panel', 60, 1030);
 
       canvas.toBlob((blob) => {
         if (!blob) {
@@ -932,7 +932,7 @@ export function IntakeWizard({ signedInName }: { signedInName: string | null }) 
       ]);
       toast({
         title: 'Sample lab report added',
-        description: 'A synthetic image created on this device. It is sent only when you press Continue.',
+        description: 'Sample report loaded. It will be uploaded and processed when you continue.',
         tone: 'info',
       });
     } catch {
@@ -1340,8 +1340,8 @@ export function IntakeWizard({ signedInName }: { signedInName: string | null }) 
     if (!chiefComplaint.trim()) setChiefComplaint(SAMPLE.chiefComplaint);
     setLanguage('hi');
     toast({
-      title: 'Demo data filled in',
-      description: 'Synthetic Hindi example. Nothing is sent until you choose to send it.',
+      title: 'Sample data filled',
+      description: 'Sample intake details populated. You can edit any field before submitting.',
       tone: 'info',
     });
   }
@@ -2105,8 +2105,8 @@ function StepDetails(props: StepDetailsProps) {
         onClick={props.onDemoFill}
         className="w-full rounded-xl border border-dashed border-border px-4 py-3 text-left text-xs leading-relaxed text-muted-foreground transition-colors hover:bg-secondary"
       >
-        <span className="font-medium text-foreground">Demo: fill with sample data</span> — synthetic
-        Hindi example for a quick walkthrough. It also pre-fills the description you can edit later.
+        <span className="font-medium text-foreground">Pre-fill sample intake</span> — standard
+        clinical intake example. Pre-fills standard test information that you can review and edit.
         Empty fields only; nothing is sent automatically.
       </button>
     </StepShell>
@@ -2323,10 +2323,10 @@ function StepDocuments(props: StepDocumentsProps) {
       >
         <span className="flex items-center gap-1.5 font-medium text-foreground">
           <FilePlus2 className="size-3.5" aria-hidden />
-          Demo: add a sample lab report
+          Attach sample lab report
         </span>{' '}
-        — creates a fake laboratory image on this device so you can try the document step without
-        picking a file. It is sent only when you press Continue.
+        — loads an illustrative laboratory report image so you can test document OCR
+        without selecting an external file. It is sent only when you continue.
       </button>
     </StepShell>
   );

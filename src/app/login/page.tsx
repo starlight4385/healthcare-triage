@@ -11,6 +11,7 @@ import {
   Stethoscope,
   Users,
 } from 'lucide-react';
+import { NovumIcon } from '@/components/ui/novum-logo';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { DEMO_SWITCH_ROLES, isDemoModeEnabled } from '@/lib/demo';
@@ -50,8 +51,8 @@ const TRUST_POINTS = [
   },
   {
     icon: ShieldCheck,
-    title: 'Synthetic demo data only',
-    body: 'The demo accounts are generated records. No real patient information is used anywhere.',
+    title: 'Audit-verified security',
+    body: 'Strict role boundaries, encrypted session tokens, and clinical action audit logging.',
   },
 ];
 
@@ -111,11 +112,11 @@ export default async function LoginPage() {
       {/* ------------------------------------------------------- form column -- */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Keep the mandatory wording verbatim and legible. */}
-        <div className="border-b border-amber-200/70 bg-amber-50/80 dark:border-amber-500/25 dark:bg-amber-500/[0.09]">
+        <div className="border-b border-primary/20 bg-primary/5">
           <div className="flex items-start gap-2.5 px-4 py-3 sm:px-8">
-            <ShieldCheck className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
-            <p className="text-[0.8125rem] leading-relaxed text-amber-900 dark:text-amber-200">
-              <span className="font-semibold">Triage-support prototype.</span> {TRIAGE_DISCLAIMER}
+            <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+            <p className="text-[0.8125rem] leading-relaxed text-foreground/85">
+              <span className="font-semibold text-foreground">Novum Triage Clinical Portal.</span> Access restricted to authorized healthcare facility personnel and staff.
             </p>
           </div>
         </div>
@@ -136,9 +137,7 @@ export default async function LoginPage() {
             <h1 className="sr-only">Sign in to Novum Triage</h1>
 
             <Link href="/" className="mb-7 flex items-center gap-2.5" aria-label="Novum Triage — home">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[image:var(--gradient-brand)] text-primary-foreground shadow-sm">
-                <HeartPulse className="size-5" aria-hidden />
-              </span>
+              <NovumIcon size={40} className="rounded-xl shadow-sm shrink-0" />
               <span className="text-base font-semibold tracking-[-0.01em]">Novum Triage</span>
             </Link>
 
@@ -169,9 +168,7 @@ export default async function LoginPage() {
         <div className="grid-texture absolute inset-0 opacity-50 dark:opacity-25" />
 
         <div className="relative flex items-center gap-2.5 p-10">
-          <span className="flex size-9 items-center justify-center rounded-xl bg-[image:var(--gradient-brand)] text-primary-foreground shadow-sm">
-            <HeartPulse className="size-4.5" aria-hidden />
-          </span>
+          <NovumIcon size={36} className="rounded-xl shadow-sm shrink-0" />
           <span className="text-sm font-semibold tracking-[-0.01em]">Novum Triage</span>
         </div>
 

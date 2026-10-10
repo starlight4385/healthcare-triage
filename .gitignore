@@ -23,6 +23,8 @@
 # misc
 .DS_Store
 *.pem
+demo-video/
+*.webm
 
 # debug
 npm-debug.log*

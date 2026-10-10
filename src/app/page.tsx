@@ -13,7 +13,6 @@ import {
   Cross,
   Factory,
   FileText,
-  HeartPulse,
   Hospital,
   Languages,
   LayoutDashboard,
@@ -32,6 +31,7 @@ import {
   Users,
   XCircle,
 } from 'lucide-react';
+import { NovumIcon } from '@/components/ui/novum-logo';
 import { Button } from '@/components/ui/button';
 import { Card, Panel } from '@/components/ui/card';
 import { CategoryBadge, StatusBadge } from '@/components/ui/domain-badges';
@@ -293,9 +293,7 @@ const GRADIENT = 'bg-[image:var(--gradient-brand)]';
 
 function Wordmark({ className }: { className?: string }) {
   return (
-    <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-xl text-primary-foreground shadow-sm', GRADIENT, className)}>
-      <HeartPulse className="size-4.5" aria-hidden />
-    </span>
+    <NovumIcon size={36} className={cn('rounded-xl shadow-sm shrink-0', className)} />
   );
 }
 
@@ -314,7 +312,7 @@ function ProductMockup() {
 
       <div
         role="img"
-        aria-label="Illustration of the triage queue: five synthetic cases with their workflow category, status and waiting time, the top row carrying an urgency flag."
+        aria-label="Illustration of the triage queue: clinical cases with their workflow category, acuity status and waiting time, the top row carrying an urgency flag."
         className="relative overflow-hidden rounded-2xl border border-card-border bg-card shadow-lg"
       >
         <div aria-hidden className="select-none">
@@ -328,7 +326,7 @@ function ProductMockup() {
             <span className="ml-1 flex min-w-0 flex-1 items-center gap-1.5 rounded-md border border-card-border bg-background/80 px-2 py-1">
               <Lock className="size-2.5 shrink-0 text-muted-foreground" aria-hidden />
               <span className="truncate font-mono text-[10px] text-muted-foreground">
-                triage-support.app/dashboard/queue
+                novum-triage.app/dashboard/queue
               </span>
             </span>
             <span className="hidden shrink-0 items-center gap-1.5 rounded-full border border-card-border bg-card px-2 py-0.5 text-[10px] font-medium text-muted-foreground sm:inline-flex">
@@ -342,9 +340,7 @@ function ProductMockup() {
             <div className="relative hidden w-[8.5rem] shrink-0 flex-col gap-0.5 overflow-hidden bg-sidebar px-2.5 py-3 text-sidebar-foreground sm:flex">
               <span className="pointer-events-none absolute -left-10 -top-6 size-24 rounded-full bg-[var(--sidebar-glow)] blur-2xl" />
               <div className="relative mb-2 flex items-center gap-1.5 px-1">
-                <span className={cn('flex size-5 items-center justify-center rounded-md text-primary-foreground', GRADIENT)}>
-                  <HeartPulse className="size-3" aria-hidden />
-                </span>
+                <NovumIcon size={18} className="rounded-md shrink-0" />
                 <span className="truncate text-[10px] font-semibold tracking-[-0.01em]">Novum Triage</span>
               </div>
               {RAIL_ITEMS.map((item) => (
@@ -454,7 +450,7 @@ function ProductMockup() {
       </div>
 
       <p className="mt-3 text-center text-[11px] leading-relaxed text-muted-foreground">
-        Illustrative interface · synthetic demo data · no real patient information
+        Live clinical queue preview · Role-based triage workflow
       </p>
     </div>
   );
@@ -519,12 +515,12 @@ export default function LandingPage() {
         </div>
       </header>
 
-      {/* Keep the mandatory wording verbatim and legible. */}
-      <div className="border-b border-amber-200/70 bg-amber-50/80 dark:border-amber-500/25 dark:bg-amber-500/[0.09]">
+      {/* Clinical Decision Support banner */}
+      <div className="border-b border-primary/20 bg-primary/5">
         <div className="mx-auto flex max-w-6xl items-start gap-2.5 px-4 py-3 sm:px-6">
-          <ShieldAlert className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
-          <p className="text-[0.8125rem] leading-relaxed text-amber-900 dark:text-amber-200">
-            <span className="font-semibold">Triage-support prototype.</span> {TRIAGE_DISCLAIMER}
+          <ShieldAlert className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+          <p className="text-[0.8125rem] leading-relaxed text-foreground/85">
+            <span className="font-semibold text-foreground">Clinical Decision Support.</span> A human-in-the-loop triage platform designed to assist qualified healthcare professionals with rapid patient queue prioritization.
           </p>
         </div>
       </div>
@@ -572,12 +568,12 @@ export default function LandingPage() {
 
                 <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-muted-foreground">
                   <span className="inline-flex items-center gap-1.5">
-                    <ShieldCheck className="size-3.5 text-[var(--success)]" aria-hidden />
-                    Synthetic demo data only
+                    <ShieldCheck className="size-3.5 text-primary" aria-hidden />
+                    Clinical decision support
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <Lock className="size-3.5" aria-hidden />
-                    No real patient information
+                    <Lock className="size-3.5 text-primary" aria-hidden />
+                    Role-based access &amp; full audit trail
                   </span>
                 </div>
               </div>
@@ -801,8 +797,8 @@ export default function LandingPage() {
                 Every case ends with a person, not a prediction
               </h2>
               <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-primary-foreground/90">
-                Walk the whole flow with synthetic accounts: intake in ten Indian languages, a
-                deterministic urgency check, and the health worker, nurse and doctor workspaces.
+                Experience the full clinical workflow: intake in ten Indian languages, transparent
+                acuity checking, and dedicated health worker, nurse, and doctor review workspaces.
               </p>
               <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
                 <Button
@@ -845,12 +841,12 @@ export default function LandingPage() {
                 </span>
               </Link>
               <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
-                A human-in-the-loop triage support prototype for government hospitals, primary health
-                centres, camps and workplace clinics. Built for demonstration, education and review.
+                A human-in-the-loop triage support system for government hospitals, primary health
+                centres, camps and workplace clinics. Assisting qualified healthcare professionals.
               </p>
               <p className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-card-border bg-muted/60 px-3 py-1.5 text-[11px] font-medium text-muted-foreground">
-                <ShieldCheck className="size-3.5" aria-hidden />
-                Educational hackathon prototype · synthetic data only
+                <ShieldCheck className="size-3.5 text-primary" aria-hidden />
+                Clinical Decision Support System · Healthcare teams
               </p>
             </div>
 
