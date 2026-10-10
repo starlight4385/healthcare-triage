@@ -1,0 +1,56 @@
+
+> healthcare-triage@0.1.0 dev
+> next dev
+
+▲ Next.js 16.3.5 (Turbopack)
+- Local:         http://localhost:3000
+- Network:       http://192.168.100.161:3000
+- Environments: .env
+✓ Ready in 1771ms
+✓ Running next.config.ts took 151ms
+
+ GET /intake 200 in 3.1s (next.js: 2.0s, application-code: 1074ms)
+ GET /api/auth/me 200 in 499ms (next.js: 359ms, application-code: 139ms)
+ GET / 200 in 681ms (next.js: 107ms, application-code: 575ms)
+ POST /api/auth/demo-login 200 in 214ms (next.js: 125ms, application-code: 90ms)
+ POST /api/ai/intake-analyze 200 in 13.0s (next.js: 211ms, application-code: 12.7s)
+ POST /api/ai/intake-analyze 200 in 11.8s (next.js: 10ms, application-code: 11.8s)
+ POST /api/auth/demo-login 200 in 90ms (next.js: 22ms, application-code: 67ms)
+ POST /api/ai/intake-analyze 200 in 15.0s (next.js: 25ms, application-code: 14.9s)
+ POST /api/ai/intake-analyze 200 in 11.9s (next.js: 5ms, application-code: 11.9s)
+ POST /api/auth/demo-login 200 in 36ms (next.js: 5ms, application-code: 32ms)
+ POST /api/ai/intake-analyze 200 in 9.8s (next.js: 17ms, application-code: 9.8s)
+ POST /api/cases 201 in 186ms (next.js: 86ms, application-code: 99ms)
+ POST /api/cases/cmucxvbmq00071vuoia77yd9j/intake-answers 200 in 1460ms (next.js: 1354ms, application-code: 106ms)
+ POST /api/cases/cmucxvbmq00071vuoia77yd9j/process 200 in 13.9s (next.js: 1437ms, application-code: 12.5s)
+ GET /api/cases/cmucxvbmq00071vuoia77yd9j 200 in 1404ms (next.js: 1361ms, application-code: 43ms)
+ GET /intake 200 in 196ms (next.js: 37ms, application-code: 158ms)
+ GET /api/auth/me 401 in 36ms (next.js: 20ms, application-code: 16ms)
+ GET /intake 200 in 167ms (next.js: 13ms, application-code: 155ms)
+ GET /api/auth/me 200 in 40ms (next.js: 8ms, application-code: 32ms)
+ POST /api/ai/transcribe 200 in 2.0s (next.js: 133ms, application-code: 1916ms)
+ POST /api/ai/intake-analyze 200 in 14.9s (next.js: 10ms, application-code: 14.9s)
+ POST /api/ai/transcribe 200 in 1113ms (next.js: 18ms, application-code: 1094ms)
+ POST /api/ai/transcribe 200 in 1056ms (next.js: 13ms, application-code: 1043ms)
+ POST /api/ai/transcribe 200 in 2.1s (next.js: 10ms, application-code: 2.1s)
+ POST /api/ai/transcribe 200 in 2.7s (next.js: 10ms, application-code: 2.7s)
+ POST /api/ai/transcribe 200 in 1622ms (next.js: 18ms, application-code: 1604ms)
+ POST /api/ai/transcribe 200 in 1126ms (next.js: 13ms, application-code: 1113ms)
+ POST /api/ai/transcribe 200 in 995ms (next.js: 15ms, application-code: 980ms)
+ POST /api/cases 201 in 206ms (next.js: 11ms, application-code: 195ms)
+ POST /api/reports 201 in 215ms (next.js: 135ms, application-code: 80ms)
+ POST /api/cases/cmucyfuzf00251vuo66lukqlk/intake-answers 200 in 336ms (next.js: 52ms, application-code: 283ms)
+ POST /api/cases/cmucyfuzf00251vuo66lukqlk/process 200 in 20.5s (next.js: 64ms, application-code: 20.4s)
+ GET /portal 200 in 348ms (next.js: 216ms, application-code: 132ms)
+[browser] Detected `scroll-behavior: smooth` on the `<html>` element. To disable smooth scrolling during route transitions, add `data-scroll-behavior="smooth"` to your <html> element. Learn more: https://nextjs.org/docs/messages/missing-data-scroll-behavior
+ GET /dashboard 200 in 778ms (next.js: 176ms, application-code: 602ms)
+ GET /dashboard 200 in 402ms (next.js: 121ms, application-code: 280ms)
+ POST /api/auth/logout 200 in 159ms (next.js: 118ms, application-code: 41ms)
+ GET /login 200 in 254ms (next.js: 142ms, application-code: 112ms)
+ POST /api/auth/login 200 in 851ms (next.js: 134ms, application-code: 718ms)
+ GET /portal 200 in 449ms (next.js: 301ms, application-code: 148ms)
+ GET /portal 200 in 452ms (next.js: 235ms, application-code: 216ms)
+ GET /portal/cases/cmucvy9eh009v1vw0curkg6u8 200 in 1235ms (next.js: 1093ms, application-code: 143ms)
+ POST /api/auth/logout 200 in 62ms (next.js: 11ms, application-code: 51ms)
+ GET /login 200 in 219ms (next.js: 113ms, application-code: 106ms)
+ GET /login 200 in 219ms (next.js: 48ms, application-code: 171ms)

@@ -1,0 +1,54 @@
+{
+  "schemaVersion": "mimosa-finding-ledger-batch/v1",
+  "batchId": "stop-20260922T164902395Z-17672-40c5f3251c13",
+  "runId": "20260922T164902395Z-17672-40c5f3251c13",
+  "runStatus": "completed",
+  "coverage": {
+    "status": "complete",
+    "reasons": []
+  },
+  "source": {
+    "component": "zcode-hook",
+    "operationId": "Stop"
+  },
+  "revision": null,
+  "diffHash": "8b8695b4ce14bb6cd810846fd3f6403fefac8b471f03b77598186f3ddc5ef21a",
+  "rulesVersion": "unavailable",
+  "sessionHash": "98b54de74a6919e4db3e8c48dea9630662c0d9e00d52af5cd01176c250853d17",
+  "reportRef": ".mimosa/reports/task-review-sess_378b7612-a4d2-42a7-8230-f3c1ceea90fb-20260922T164902395Z-17672-40c5f3251c13.json",
+  "events": [],
+  "observedFindingIds": [],
+  "verifiedFiles": [
+    {
+      "file": "src/lib/uploads.ts",
+      "direct": "complete",
+      "projectContext": "partial"
+    },
+    {
+      "file": "src/services/localAiService.ts",
+      "direct": "complete",
+      "projectContext": "partial"
+    },
+    {
+      "file": "src/app/api/ai/intake-analyze/route.ts",
+      "direct": "complete",
+      "projectContext": "partial"
+    },
+    {
+      "file": "src/components/intake/intake-wizard.tsx",
+      "direct": "complete",
+      "projectContext": "partial"
+    },
+    {
+      "file": "src/services/mistralService.ts",
+      "direct": "complete",
+      "projectContext": "partial"
+    },
+    {
+      "file": "src/app/api/cases/[id]/process/route.ts",
+      "direct": "complete",
+      "projectContext": "partial"
+    }
+  ],
+  "recordedAt": "2026-09-22T16:49:03.186Z"
+}

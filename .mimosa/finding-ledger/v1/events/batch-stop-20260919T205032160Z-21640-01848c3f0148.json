@@ -1,0 +1,44 @@
+{
+  "schemaVersion": "mimosa-finding-ledger-batch/v1",
+  "batchId": "stop-20260919T205032160Z-21640-01848c3f0148",
+  "runId": "20260919T205032160Z-21640-01848c3f0148",
+  "runStatus": "inconclusive",
+  "coverage": {
+    "status": "partial",
+    "reasons": [
+      {
+        "code": "baseline_partial",
+        "stage": "baseline",
+        "target": ".",
+        "detail": "baseline capture had enumeration or snapshot errors",
+        "affectsCompletion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "baseline",
+        "target": ".",
+        "detail": "baseline_partial: baseline capture had enumeration or snapshot errors",
+        "affectsCompletion": true
+      }
+    ]
+  },
+  "source": {
+    "component": "zcode-hook",
+    "operationId": "Stop"
+  },
+  "revision": null,
+  "diffHash": "765246914d199c8ddef6a9e9789e25a6627e7d9ba7ed39dab18d8204e0df9393",
+  "rulesVersion": "unavailable",
+  "sessionHash": "98b54de74a6919e4db3e8c48dea9630662c0d9e00d52af5cd01176c250853d17",
+  "reportRef": ".mimosa/reports/task-review-sess_378b7612-a4d2-42a7-8230-f3c1ceea90fb-20260919T205032160Z-21640-01848c3f0148.json",
+  "events": [],
+  "observedFindingIds": [],
+  "verifiedFiles": [
+    {
+      "file": "src/components/intake/intake-wizard.tsx",
+      "direct": "complete",
+      "projectContext": "partial"
+    }
+  ],
+  "recordedAt": "2026-09-19T20:50:32.908Z"
+}

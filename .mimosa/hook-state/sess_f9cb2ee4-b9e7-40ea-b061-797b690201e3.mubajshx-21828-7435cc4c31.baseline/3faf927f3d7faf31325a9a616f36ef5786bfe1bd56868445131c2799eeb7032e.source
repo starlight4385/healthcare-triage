@@ -1,0 +1,262 @@
+import 'server-only';
+
+import {
+  PROMPT_VERSION,
+  MistralUnavailableError,
+  assertNonDiagnostic,
+  structuredCaseSchema,
+  type AiCallMeta,
+  type AiResult,
+  type CaseInput,
+  type StructuredCase,
+} from './mistralService';
+
+/**
+ * ============================================================================
+ * LOCAL AI SERVICE — offline replacement for the cloud chat model.
+ * ============================================================================
+ *
+ * The triage app's core AI job (turn the patient's own words into structured
+ * symptoms + an advisory urgency category) is served by a small local Python
+ * engine — the trained symptom normalizer plus a port of the deterministic
+ * warning-sign rules — over HTTP. No cloud key, no internet needed.
+ *
+ * What this service provides: the same `StructuredCase` payload the process
+ * pipeline already consumes, so the swap is invisible to the rest of the app.
+ *
+ * What stays honest:
+ *  - Free-form generation (timelines, prose summaries) is replaced by
+ *    deterministic templates. Nothing is invented to look like a model wrote it.
+ *  - Output remains advisory. The app's own deterministic rule engine
+ *    (src/lib/triageRules.ts) still runs on the server and still owns the
+ *    urgency decision via mergeCategory — the local engine can only RAISE.
+ *  - If the local server is unreachable the pipeline degrades exactly like a
+ *    cloud outage: deterministic triage runs, no AI rows are written, and the
+ *    caller gets the standard "continue with manual review" message.
+ */
+
+const CONFIG = {
+  get baseUrl(): string {
+    return (process.env.LOCAL_AI_URL ?? 'http://127.0.0.1:8000').trim();
+  },
+  get enabled(): boolean {
+    return (process.env.LOCAL_AI_ENABLED ?? 'true').trim().toLowerCase() !== 'false';
+  },
+  timeoutMs: 15_000,
+};
+
+export const LOCAL_AI_MODEL_NAME = 'local-symptom-normalizer';
+
+export function isLocalAiConfigured(): boolean {
+  return CONFIG.enabled && CONFIG.baseUrl.length > 0;
+}
+
+/** Extends the cloud error type so existing catch/audit paths work unchanged. */
+export class LocalAiUnavailableError extends MistralUnavailableError {}
+
+export function getLocalAiStatus(): { configured: boolean; baseUrl: string } {
+  return { configured: isLocalAiConfigured(), baseUrl: CONFIG.baseUrl };
+}
+
+// ---------------------------------------------------------------- transport --
+
+interface LocalAnalyzeResponse {
+  symptoms: { name: string; confidence: number | null }[];
+  urgencySignals: {
+    label: string;
+    detail: string | null;
+    severity: 'CRITICAL' | 'HIGH' | 'MODERATE';
+    matchedText: string | null;
+  }[];
+  suggestedCategory: string | null;
+  isEmergency: boolean;
+  statement: string;
+  summary: string;
+  rulesMatched: number;
+}
+
+async function postLocal<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
+  if (!isLocalAiConfigured()) {
+    throw new LocalAiUnavailableError(
+      'NOT_CONFIGURED',
+      'LOCAL_AI_URL is not set, so the local AI engine is unavailable.',
+    );
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), CONFIG.timeoutMs);
+  if (signal) {
+    signal.addEventListener('abort', () => controller.abort(), { once: true });
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(`${CONFIG.baseUrl}${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+      cache: 'no-store',
+    });
+  } catch (error) {
+    clearTimeout(timeout);
+    const isAbort = error instanceof Error && error.name === 'AbortError';
+    throw new LocalAiUnavailableError(
+      isAbort ? 'TIMEOUT' : 'NETWORK',
+      `Could not reach the local AI engine at ${CONFIG.baseUrl}: ${String(error)}`,
+    );
+  }
+  clearTimeout(timeout);
+
+  if (!response.ok) {
+    throw new LocalAiUnavailableError(
+      'UPSTREAM_ERROR',
+      `The local AI engine returned HTTP ${response.status}.`,
+      response.status,
+    );
+  }
+
+  return (await response.json()) as T;
+}
+
+// ------------------------------------------------- deterministic enrichment --
+
+/** Durations the local engine cannot "understand" but can pattern-match. */
+const DURATION_PATTERN =
+  /\b(?:\d+\s*(?:day|week|month|hour|din|hafte|mahine|ghante)s?|since\s+(?:yesterday|this morning|last night)|कल से|आज सुबह से)\b/i;
+
+function detectDurations(text: string): string[] {
+  const found = text.match(new RegExp(DURATION_PATTERN.source, 'gi'));
+  return found ? [...new Set(found.map((d) => d.trim()))] : [];
+}
+
+function buildMissingInformation(
+  text: string,
+  symptoms: { name: string }[],
+): StructuredCase['missingInformation'] {
+  const items: StructuredCase['missingInformation'] = [];
+  if (!DURATION_PATTERN.test(text)) {
+    items.push({
+      label: 'Symptom duration not stated',
+      detail: 'The report does not say how long the symptoms have lasted.',
+      importance: 'IMPORTANT',
+    });
+  }
+  if (symptoms.some((s) => s.name === 'fever') && !/\b\d{2,3}\s*(°|degree|f|c)\b/i.test(text)) {
+    items.push({
+      label: 'No temperature reading',
+      detail: 'Fever was reported but no measured temperature was provided.',
+      importance: 'IMPORTANT',
+    });
+  }
+  if (!/\b(medicine|medication|dawai|दवा)\b/i.test(text)) {
+    items.push({
+      label: 'Current medication list not provided',
+      detail: 'Whether the patient is taking any medication was not stated.',
+      importance: 'OPTIONAL',
+    });
+  }
+  return items.slice(0, 4);
+}
+
+const QUESTION_TEMPLATES: Record<string, (symptom: string) => string> = {
+  en: (s) => `When did the ${s} start, and is it getting better or worse?`,
+  hi: (s) => `${s} कब से शुरू हुआ है, और यह बढ़ रहा है या कम हो रहा है?`,
+};
+
+function buildFollowUpQuestions(
+  symptoms: { name: string }[],
+  language: string | null,
+): StructuredCase['followUpQuestions'] {
+  const template =
+    language && QUESTION_TEMPLATES[language.toLowerCase()]
+      ? QUESTION_TEMPLATES[language.toLowerCase()]
+      : QUESTION_TEMPLATES.en;
+  return symptoms.slice(0, 4).map((s) => ({
+    question: template(s.name),
+    rationale: `Establish onset and trend of the reported ${s.name}.`,
+    targetRole: 'PATIENT' as const,
+  }));
+}
+
+// ------------------------------------------------------------- public API ---
+
+export async function extractStructuredCaseLocal(
+  input: CaseInput,
+  options: { signal?: AbortSignal } = {},
+): Promise<AiResult<StructuredCase>> {
+  const started = Date.now();
+
+  const text = [
+    input.chiefComplaint,
+    input.narrative,
+    input.additionalInfo,
+    input.structuredNote,
+    ...(input.reports ?? []).map((r) => r.extractedText),
+  ]
+    .filter((part): part is string => Boolean(part && part.trim()))
+    .join('\n');
+
+  const result = await postLocal<LocalAnalyzeResponse>(
+    '/analyze',
+    {
+      text,
+      ageYears: input.ageYears ?? null,
+      ageMonths: input.ageMonths ?? null,
+      gender: input.gender ?? null,
+    },
+    options.signal,
+  );
+
+  const durations = detectDurations(text);
+  const symptoms: StructuredCase['symptoms'] = result.symptoms.map((s) => ({
+    name: s.name,
+    duration: durations[0] ?? null,
+    severity: null,
+    onset: null,
+    notes: null,
+    originalText: input.narrative?.slice(0, 240) ?? null,
+    confidence: s.confidence,
+  }));
+
+  const categories = ['ROUTINE', 'REVIEW', 'URGENT', 'REFERRAL'] as const;
+  const suggestedCategory = categories.includes(
+    (result.suggestedCategory ?? '') as (typeof categories)[number],
+  )
+    ? (result.suggestedCategory as (typeof categories)[number])
+    : null;
+
+  const summaryCheck = assertNonDiagnostic(result.summary);
+
+  const data = structuredCaseSchema.parse({
+    symptoms,
+    duration: durations,
+    timeline: [],
+    reportedObservations: [],
+    missingInformation: buildMissingInformation(text, result.symptoms),
+    followUpQuestions: buildFollowUpQuestions(result.symptoms, input.preferredLanguage ?? null),
+    urgencySignals: result.urgencySignals.map((u) => ({
+      label: u.label,
+      detail: u.detail,
+      severity: u.severity,
+      matchedText: u.matchedText,
+    })),
+    summary: summaryCheck.sanitised,
+    suggestedCategory,
+    language: input.preferredLanguage ?? null,
+  });
+
+  const meta: AiCallMeta = {
+    model: LOCAL_AI_MODEL_NAME,
+    promptVersion: PROMPT_VERSION,
+    latencyMs: Date.now() - started,
+    tokensUsed: undefined,
+    safety: summaryCheck,
+    generatedAt: new Date().toISOString(),
+  };
+
+  return { data, meta };
+}
+
+</content>
+</invoke>

@@ -1,0 +1,60 @@
+import 'server-only';
+
+import { prisma } from '@/lib/prisma';
+import { requireUser } from '@/lib/auth';
+import { ok, withApi } from '@/lib/api';
+
+/**
+ * GET /api/auth/me
+ *
+ * The signed-in user plus the capabilities their role currently grants.
+ * Permissions are read from the database on every request (see getCurrentUser),
+ * so revoking a permission takes effect immediately rather than when the
+ * session token expires.
+ *
+ * For a patient it also returns their linked patient record so the intake
+ * wizard can prefill the details step from what the facility already knows —
+ * a returning patient should not have to retype their demographics.
+ */
+export const GET = withApi(async () => {
+  const user = await requireUser();
+
+  const patientProfile =
+    user.roleKey === 'PATIENT'
+      ? await prisma.patient.findUnique({
+          where: { userId: user.id },
+          select: {
+            id: true,
+            patientCode: true,
+            fullName: true,
+            age: true,
+            ageUnit: true,
+            gender: true,
+            phone: true,
+            village: true,
+            district: true,
+            state: true,
+            preferredLanguage: true,
+          },
+        })
+      : null;
+
+  return ok({
+    user: {
+      id: user.id,
+      email: user.email,
+      fullName: user.fullName,
+      roleKey: user.roleKey,
+      facilityId: user.facilityId,
+      facilityName: user.facilityName,
+      designation: user.designation,
+      preferredLanguage: user.preferredLanguage,
+      isDemoUser: user.isDemoUser,
+    },
+    capabilities: user.capabilities,
+    patientProfile,
+  });
+});
+
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';

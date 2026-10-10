@@ -1,0 +1,366 @@
+@import 'tailwindcss';
+
+/* ==========================================================================
+   DESIGN SYSTEM
+   A modern clinical-SaaS language: confident type, soft elevation, glass
+   surfaces, restrained gradient accents, and full dark-mode support.
+
+   Everything is expressed as semantic tokens (background, card, primary, …)
+   so the ~50 existing components keep working unchanged while the whole app
+   re-skins from this one file. Colour *meaning* (triage/status tones) lives in
+   src/lib/constants.ts so a category colour is defined exactly once.
+   ========================================================================== */
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  /* --- surfaces ------------------------------------------------------- */
+  --background: oklch(0.994 0.003 250);
+  --foreground: oklch(0.17 0.02 260);
+
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.17 0.02 260);
+  --card-border: oklch(0.93 0.006 255);
+
+  --muted: oklch(0.972 0.004 255);
+  --muted-foreground: oklch(0.51 0.017 258);
+
+  --secondary: oklch(0.965 0.005 255);
+  --secondary-foreground: oklch(0.26 0.02 260);
+
+  --accent: oklch(0.955 0.019 245);
+  --accent-foreground: oklch(0.31 0.07 245);
+
+  --border: oklch(0.925 0.006 255);
+  --input: oklch(0.925 0.006 255);
+
+  /* --- brand ---------------------------------------------------------- */
+  /* A calm, trustworthy clinical blue — the app's single accent. */
+  --primary: oklch(0.53 0.155 250);
+  --primary-hover: oklch(0.48 0.16 250);
+  --primary-foreground: oklch(0.995 0 0);
+  --primary-subtle: oklch(0.955 0.03 250);
+
+  --ring: oklch(0.6 0.15 250);
+
+  --success: oklch(0.6 0.14 160);
+  --success-subtle: oklch(0.96 0.03 160);
+  --warning: oklch(0.7 0.16 72);
+  --warning-subtle: oklch(0.97 0.04 80);
+  --destructive: oklch(0.57 0.215 25);
+  --destructive-subtle: oklch(0.96 0.025 20);
+  --destructive-foreground: oklch(0.995 0 0);
+
+  /* --- gradients & effects -------------------------------------------- */
+  --gradient-brand: linear-gradient(135deg, oklch(0.56 0.17 258) 0%, oklch(0.6 0.15 210) 100%);
+  --gradient-surface: linear-gradient(180deg, oklch(1 0 0) 0%, oklch(0.985 0.004 255) 100%);
+  --gradient-mesh-a: oklch(0.72 0.17 255 / 0.5);
+  --gradient-mesh-b: oklch(0.75 0.15 195 / 0.45);
+  --gradient-mesh-c: oklch(0.78 0.14 305 / 0.35);
+
+  /* Elevation: layered, low-opacity, tinted — never a hard black shadow. */
+  --shadow-xs: 0 1px 2px 0 oklch(0.25 0.03 258 / 0.05);
+  --shadow-sm: 0 1px 3px 0 oklch(0.25 0.03 258 / 0.07), 0 1px 2px -1px oklch(0.25 0.03 258 / 0.05);
+  --shadow-md: 0 4px 12px -2px oklch(0.25 0.03 258 / 0.09), 0 2px 4px -2px oklch(0.25 0.03 258 / 0.05);
+  --shadow-lg: 0 12px 28px -6px oklch(0.25 0.03 258 / 0.13), 0 4px 10px -4px oklch(0.25 0.03 258 / 0.07);
+  --shadow-glow: 0 0 0 1px oklch(0.53 0.155 250 / 0.12), 0 8px 24px -6px oklch(0.53 0.155 250 / 0.28);
+
+  /* --- geometry ------------------------------------------------------- */
+  --radius: 0.75rem;
+
+  /* --- sidebar -------------------------------------------------------- */
+  --sidebar: oklch(0.2 0.028 262);
+  --sidebar-foreground: oklch(0.94 0.006 255);
+  --sidebar-muted: oklch(0.66 0.02 255);
+  --sidebar-accent: oklch(0.28 0.035 262);
+  --sidebar-border: oklch(0.3 0.03 262);
+  --sidebar-glow: oklch(0.62 0.16 255 / 0.22);
+}
+
+.dark {
+  --background: oklch(0.17 0.017 262);
+  --foreground: oklch(0.96 0.005 255);
+
+  --card: oklch(0.213 0.019 262);
+  --card-foreground: oklch(0.96 0.005 255);
+  --card-border: oklch(0.3 0.02 262);
+
+  --muted: oklch(0.245 0.019 262);
+  --muted-foreground: oklch(0.7 0.016 258);
+
+  --secondary: oklch(0.26 0.02 262);
+  --secondary-foreground: oklch(0.95 0.005 255);
+
+  --accent: oklch(0.3 0.045 255);
+  --accent-foreground: oklch(0.93 0.02 250);
+
+  --border: oklch(0.3 0.02 262);
+  --input: oklch(0.33 0.02 262);
+
+  --primary: oklch(0.66 0.15 250);
+  --primary-hover: oklch(0.71 0.145 250);
+  --primary-foreground: oklch(0.16 0.02 262);
+  --primary-subtle: oklch(0.3 0.06 252);
+
+  --ring: oklch(0.66 0.15 250);
+
+  --success: oklch(0.7 0.14 162);
+  --success-subtle: oklch(0.29 0.05 162);
+  --warning: oklch(0.78 0.15 75);
+  --warning-subtle: oklch(0.31 0.05 75);
+  --destructive: oklch(0.68 0.19 25);
+  --destructive-subtle: oklch(0.31 0.06 22);
+
+  --gradient-brand: linear-gradient(135deg, oklch(0.62 0.17 258) 0%, oklch(0.66 0.15 210) 100%);
+  --gradient-surface: linear-gradient(180deg, oklch(0.223 0.019 262) 0%, oklch(0.2 0.018 262) 100%);
+  --gradient-mesh-a: oklch(0.5 0.18 258 / 0.38);
+  --gradient-mesh-b: oklch(0.52 0.15 200 / 0.32);
+  --gradient-mesh-c: oklch(0.52 0.16 305 / 0.28);
+
+  --shadow-xs: 0 1px 2px 0 oklch(0.05 0 0 / 0.3);
+  --shadow-sm: 0 1px 3px 0 oklch(0.05 0 0 / 0.4), 0 1px 2px -1px oklch(0.05 0 0 / 0.3);
+  --shadow-md: 0 4px 12px -2px oklch(0.05 0 0 / 0.45), 0 2px 4px -2px oklch(0.05 0 0 / 0.3);
+  --shadow-lg: 0 12px 28px -6px oklch(0.05 0 0 / 0.55), 0 4px 10px -4px oklch(0.05 0 0 / 0.35);
+  --shadow-glow: 0 0 0 1px oklch(0.66 0.15 250 / 0.25), 0 8px 24px -6px oklch(0.66 0.15 250 / 0.35);
+
+  --sidebar: oklch(0.145 0.02 262);
+  --sidebar-foreground: oklch(0.94 0.006 255);
+  --sidebar-muted: oklch(0.62 0.02 255);
+  --sidebar-accent: oklch(0.24 0.032 262);
+  --sidebar-border: oklch(0.26 0.025 262);
+  --sidebar-glow: oklch(0.62 0.16 255 / 0.3);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-card-border: var(--card-border);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-subtle: var(--primary-subtle);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-subtle: var(--destructive-subtle);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-subtle: var(--success-subtle);
+  --color-warning: var(--warning);
+  --color-warning-subtle: var(--warning-subtle);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-border: var(--sidebar-border);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 10px);
+
+  --font-sans: var(--font-app-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-app-mono), ui-monospace, monospace;
+
+  --shadow-xs: var(--shadow-xs);
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+  --shadow-glow: var(--shadow-glow);
+
+  --animate-fade-up: fade-up 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-fade-in: fade-in 0.3s ease-out both;
+  --animate-shimmer: shimmer 1.8s ease-in-out infinite;
+  --animate-pulse-ring: pulse-ring 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes shimmer {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+@keyframes pulse-ring {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 oklch(0.57 0.215 25 / 0.5);
+  }
+  50% {
+    box-shadow: 0 0 0 6px oklch(0.57 0.215 25 / 0);
+  }
+}
+
+/* ==========================================================================
+   BASE
+   ========================================================================== */
+
+* {
+  border-color: var(--border);
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+}
+
+/* Tabular numerals wherever a number is compared against another number. */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Display type: tighter tracking as size grows, the way modern UIs set
+   headlines. Applied via the utility classes below. */
+.display-1 {
+  font-size: clamp(2.25rem, 1.4rem + 3.6vw, 4rem);
+  line-height: 1.04;
+  letter-spacing: -0.033em;
+  font-weight: 620;
+}
+.display-2 {
+  font-size: clamp(1.6rem, 1.2rem + 1.6vw, 2.4rem);
+  line-height: 1.12;
+  letter-spacing: -0.024em;
+  font-weight: 600;
+}
+.display-3 {
+  font-size: 1.0625rem;
+  line-height: 1.35;
+  letter-spacing: -0.012em;
+  font-weight: 600;
+}
+
+/* Keyboard focus: a visible ring everywhere, never removed. */
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* Larger tap targets on touch devices for low-literacy / field use. */
+@media (pointer: coarse) {
+  button,
+  a[role='button'],
+  [data-tap-target] {
+    min-height: 44px;
+  }
+}
+
+/* Dense operational panels scroll with a slim scrollbar. */
+.scroll-slim {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+.scroll-slim::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.scroll-slim::-webkit-scrollbar-thumb {
+  background-color: var(--border);
+  border-radius: 999px;
+}
+
+/* --- reusable surface treatments ------------------------------------- */
+
+/* Glass: for sticky bars that sit over scrolling content. */
+.glass {
+  background-color: color-mix(in oklab, var(--card) 78%, transparent);
+  backdrop-filter: blur(12px) saturate(1.6);
+  -webkit-backdrop-filter: blur(12px) saturate(1.6);
+}
+
+/* Gradient hairline border for featured cards. */
+.ring-gradient {
+  position: relative;
+  background-clip: padding-box;
+}
+.ring-gradient::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: var(--gradient-brand);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  opacity: 0.55;
+}
+
+/* Ambient mesh wash for hero/empty surfaces. */
+.mesh {
+  background-image:
+    radial-gradient(38rem 28rem at 12% -10%, var(--gradient-mesh-a), transparent 60%),
+    radial-gradient(32rem 26rem at 88% 4%, var(--gradient-mesh-b), transparent 62%),
+    radial-gradient(28rem 22rem at 55% 108%, var(--gradient-mesh-c), transparent 60%);
+}
+
+/* Fine grid overlay, kept very low contrast so it reads as texture. */
+.grid-texture {
+  background-image:
+    linear-gradient(to right, oklch(0.5 0.02 258 / 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, oklch(0.5 0.02 258 / 0.06) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}

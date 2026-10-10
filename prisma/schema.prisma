@@ -1,0 +1,616 @@
+// ============================================================================
+// AI-Assisted Healthcare Triage System — Data Model
+// ----------------------------------------------------------------------------
+// EDUCATIONAL PROTOTYPE. Synthetic demo data only.
+//
+// PORTABILITY NOTES
+//  * Default provider is SQLite so the hackathon demo runs with zero setup.
+//    To move to PostgreSQL: change `provider` below to "postgresql", set
+//    DATABASE_URL, then `npx prisma migrate dev`. No model changes are needed.
+//  * Enum-like columns are `String` (SQLite has no native enums). The single
+//    source of truth for allowed values lives in `src/lib/constants.ts` and is
+//    enforced by Zod on every write path.
+//  * Structured JSON payloads are stored as `String` with a documented JSON
+//    convention (see src/lib/json.ts) for the same portability reason.
+//
+// HISTORY IS APPEND-ONLY: Symptoms, Reviews, TriageAssessments, UrgencyFlags,
+// AuditLogs and Referral drafts are never overwritten in place. Corrections
+// create new rows that supersede the old one, so a case keeps a full history.
+// ============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ---------------------------------------------------------------- Identity --
+
+model Role {
+  id             String   @id @default(cuid())
+  key            String   @unique // PATIENT | HEALTH_WORKER | NURSE | DOCTOR | MEDICAL_OFFICER | SYSTEM_ADMIN
+  name           String
+  description    String?
+  permissionsJson String  @default("[]") // JSON string[] of capability keys
+  dashboardRoute String
+  isSystem       Boolean  @default(true) // system roles cannot be deleted
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  users User[]
+}
+
+model User {
+  id                String    @id @default(cuid())
+  email             String    @unique
+  passwordHash      String
+  fullName          String
+  roleKey           String
+  phone             String?
+  designation       String?
+  registrationNo    String? // professional council registration (synthetic)
+  preferredLanguage String    @default("en")
+  facilityId        String?
+  isActive          Boolean   @default(true)
+  isDemoUser        Boolean   @default(false)
+  lastLoginAt       DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  role     Role      @relation(fields: [roleKey], references: [key])
+  facility Facility? @relation(fields: [facilityId], references: [id])
+
+  patientProfile        Patient?
+  createdCases          Case[]              @relation("CaseCreatedBy")
+  assignedCases         Case[]              @relation("CaseAssignedTo")
+  uploadedReports       UploadedReport[]
+  reviews               Review[]
+  triageAssessments     TriageAssessment[]
+  referralsCreated      Referral[]          @relation("ReferralCreatedBy")
+  referralsApproved     Referral[]          @relation("ReferralApprovedBy")
+  followUpsCreated      FollowUp[]          @relation("FollowUpCreatedBy")
+  followUpsAssigned     FollowUp[]          @relation("FollowUpAssignedTo")
+  followUpsCompleted    FollowUp[]          @relation("FollowUpCompletedBy")
+  notifications         Notification[]
+  auditLogs             AuditLog[]
+  verifiedSymptoms      Symptom[]
+  verifiedOcrResults    OCRResult[]
+  acceptedSummaries     AISummary[]         @relation("SummaryAcceptedBy")
+  editedSummaries       AISummary[]         @relation("SummaryEditedBy")
+  acknowledgedFlags     UrgencyFlag[]
+  followUpQuestions     FollowUpQuestion[]
+  missingInfoProvided   MissingInfoItem[]  @relation("MissingInfoProvidedBy")
+  missingInfoCreated    MissingInfoItem[]  @relation("MissingInfoCreatedBy")
+  settings              Setting[]
+
+  @@index([roleKey])
+  @@index([facilityId])
+}
+
+// -------------------------------------------------------------- Facilities --
+
+model Facility {
+  id           String   @id @default(cuid())
+  code         String   @unique
+  name         String
+  type         String // GOVERNMENT_HOSPITAL | PHC | CAMPUS_CLINIC | INDUSTRIAL_HEALTH_UNIT | COMPANY_CLINIC | PUBLIC_HEALTH_CAMP
+  level        String   @default("PRIMARY") // PRIMARY | SECONDARY | TERTIARY
+  district     String?
+  state        String?
+  address      String?
+  contactPhone String?
+  contactEmail String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  users     User[]
+  patients  Patient[]
+  cases     Case[]
+  followUps FollowUp[]
+  referralsFrom Referral[] @relation("ReferralFrom")
+  referralsTo   Referral[] @relation("ReferralTo")
+  notifications Notification[]
+
+  @@index([type])
+}
+
+// ---------------------------------------------------------------- Patients --
+
+model Patient {
+  id                String   @id @default(cuid())
+  patientCode       String   @unique // synthetic identifier, e.g. PT-2026-0007
+  fullName          String
+  age               Int?
+  ageUnit           String   @default("years")
+  gender            String? // FEMALE | MALE | OTHER | UNDISCLOSED
+  phone             String?
+  preferredLanguage String   @default("en")
+  guardianName      String?
+  relationship      String?
+  addressLine       String?
+  village           String?
+  district          String?
+  state             String?
+  bloodGroup        String?
+  isSynthetic       Boolean  @default(true) // demo data flag — always true here
+  userId            String?  @unique // optional link for patient self-service login
+  facilityId        String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  user     User?     @relation(fields: [userId], references: [id])
+  facility Facility? @relation(fields: [facilityId], references: [id])
+  cases    Case[]
+
+  @@index([fullName])
+  @@index([facilityId])
+}
+
+model Consent {
+  id           String   @id @default(cuid())
+  caseId       String   @unique
+  given        Boolean  @default(false)
+  givenByName  String
+  relationship String   @default("SELF") // SELF | GUARDIAN | HEALTH_WORKER_ON_BEHALF
+  language     String   @default("en")
+  consentText  String // exact text the person agreed to
+  version      String   @default("1.0")
+  checksum     String? // integrity hash of consentText+version
+  ipAddress    String?
+  userAgent    String?
+  withdrawnAt  DateTime?
+  createdAt    DateTime @default(now())
+
+  case Case @relation(fields: [caseId], references: [id], onDelete: Cascade)
+}
+
+// ------------------------------------------------------------------- Cases --
+
+model Case {
+  id          String @id @default(cuid())
+  caseCode    String @unique // e.g. TRI-2026-0001
+  patientId   String
+  facilityId  String
+  createdById String
+  createdVia  String @default("PATIENT_SELF") // PATIENT_SELF | PATIENT_KIOSK | HEALTH_WORKER | HEALTH_WORKER_VOICE
+
+  // Workflow state machine (see src/lib/workflow.ts)
+  workflowState String @default("PATIENT_INPUT")
+
+  // Where to resume when the case leaves AWAITING_INFORMATION. A request for
+  // information from the doctor returns the case to the doctor, not to triage.
+  resumeState String?
+
+  // Operational status shown in the triage queue
+  status String @default("NEW")
+
+  // Workflow/priority category — NOT a medical diagnosis
+  triageCategory String  @default("REVIEW") // ROUTINE | REVIEW | URGENT | REFERRAL
+  priority       Int     @default(3) // 1 = highest
+  priorityReason String?
+
+  assignedToId String?
+  assignedRole String?
+
+  preferredLanguage String @default("en")
+  chiefComplaint    String?
+
+  // Original patient input is IMMUTABLE and always preserved.
+  patientNarrative  String? // exactly as the patient gave it
+  originalLanguage  String  @default("en")
+  translatedText    String? // English rendering, kept alongside the original
+  translationModel  String?
+
+  // Health-worker / clinician running notes (structured triage note)
+  structuredNote String?
+
+  requiresInfo   Boolean @default(false)
+  infoRequestedAt DateTime?
+  reopenedCount  Int     @default(0)
+
+  submittedAt    DateTime?
+  reviewStartedAt DateTime?
+  closedAt       DateTime?
+  finalAction    String? // FOLLOW_UP | CONTINUE_AT_FACILITY | REFERRAL | CLOSE_CASE
+  finalActionNote String?
+  lastActivityAt DateTime @default(now())
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  patient     Patient     @relation(fields: [patientId], references: [id])
+  facility    Facility    @relation(fields: [facilityId], references: [id])
+  createdBy   User        @relation("CaseCreatedBy", fields: [createdById], references: [id])
+  assignedTo  User?       @relation("CaseAssignedTo", fields: [assignedToId], references: [id])
+  consent     Consent?
+  symptoms    Symptom[]
+  timeline    TimelineEvent[]
+  reports     UploadedReport[]
+  summaries   AISummary[]
+  assessments TriageAssessment[]
+  urgencyFlags UrgencyFlag[]
+  questions   FollowUpQuestion[]
+  reviews     Review[]
+  referrals   Referral[]
+  followUps   FollowUp[]
+  auditLogs   AuditLog[]
+  notifications Notification[]
+  missingInfo MissingInfoItem[]
+
+  @@index([status])
+  @@index([triageCategory])
+  @@index([assignedToId])
+  @@index([facilityId])
+  @@index([workflowState])
+}
+
+// ------------------------------------------------------- Clinical / derived --
+
+model Symptom {
+  id          String   @id @default(cuid())
+  caseId      String
+  name        String
+  duration    String?
+  severity    String? // MILD | MODERATE | SEVERE | UNKNOWN
+  onset       String?
+  notes       String?
+  // Provenance matters: who/what asserted this symptom.
+  source      String   @default("PATIENT") // PATIENT | AI_EXTRACTION | HEALTH_WORKER | NURSE | DOCTOR
+  originalText String? // verbatim phrase this was extracted from, when AI-derived
+  confidence  Float?
+  isVerified  Boolean  @default(false)
+  verifiedById String?
+  verifiedAt  DateTime?
+  isActive    Boolean  @default(true) // soft-supersede; never hard-delete
+  supersedesId String?
+  createdAt   DateTime @default(now())
+
+  case     Case  @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  verifiedBy User? @relation(fields: [verifiedById], references: [id])
+
+  @@index([caseId])
+}
+
+model TimelineEvent {
+  id          String    @id @default(cuid())
+  caseId      String
+  orderIndex  Int       @default(0)
+  eventDate   String? // kept as free text: patients report "3 days ago", "last week"
+  label       String
+  description String?
+  source      String    @default("PATIENT") // PATIENT | AI_EXTRACTION | HEALTH_WORKER | NURSE | DOCTOR
+  confidence  Float?
+  isVerified  Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+
+  case Case @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([caseId])
+}
+
+model UploadedReport {
+  id           String   @id @default(cuid())
+  caseId       String
+  kind         String   @default("LAB_REPORT") // LAB_REPORT | IMAGE | PRESCRIPTION | DISCHARGE_SUMMARY | OTHER
+  originalName String
+  fileName     String   @unique // stored name on disk
+  mimeType     String
+  sizeBytes    Int
+  sha256       String
+  storagePath  String
+  ocrStatus    String   @default("PENDING") // PENDING | PROCESSED | FAILED | UNAVAILABLE
+  uploadedById String
+  uploadedRole String
+  label        String? // patient-facing label, e.g. "Blood test from PHC"
+  createdAt    DateTime @default(now())
+
+  case      Case       @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  uploadedBy User      @relation(fields: [uploadedById], references: [id])
+  ocrResult OCRResult?
+
+  @@index([caseId])
+}
+
+model OCRResult {
+  id          String   @id @default(cuid())
+  reportId    String   @unique
+  engine      String   @default("MISTRAL_OCR")
+  model       String?
+  rawText     String // engine output, verbatim — never edited by humans
+  pagesJson   String   @default("[]")
+  pageCount   Int      @default(0)
+  status      String   @default("PENDING") // PENDING | SUCCESS | FAILED | UNAVAILABLE
+  errorMessage String?
+  errorCode   String?
+  // Human-verified structured view is stored SEPARATELY from rawText.
+  verifiedSummaryJson String? // structured interpretation after human verification
+  verifiedById String?
+  verifiedAt   DateTime?
+  processedAt  DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  report     UploadedReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  verifiedBy User?          @relation(fields: [verifiedById], references: [id])
+}
+
+model AISummary {
+  id           String   @id @default(cuid())
+  caseId       String
+  kind         String   @default("CASE_SUMMARY") // CASE_SUMMARY | REPORT_STRUCTURE | REFERRAL_DRAFT | TRANSLATION
+  model        String?
+  promptVersion String  @default("v1")
+  summaryText  String
+  contentJson  String   @default("{}") // full structured payload returned by the model
+  status       String   @default("GENERATED") // GENERATED | ACCEPTED | EDITED | SUPERSEDED | FAILED
+  isCurrent    Boolean  @default(true)
+  aiAssisted   Boolean  @default(true)
+  humanReviewed Boolean @default(false)
+  acceptedById String?
+  acceptedAt   DateTime?
+  editedById   String?
+  editedAt     DateTime?
+  editedReason String?
+  errorMessage String?
+  tokensUsed   Int?
+  latencyMs    Int?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  case       Case  @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  acceptedBy User? @relation("SummaryAcceptedBy", fields: [acceptedById], references: [id])
+  editedBy   User? @relation("SummaryEditedBy", fields: [editedById], references: [id])
+
+  @@index([caseId])
+  @@index([kind])
+}
+
+model TriageAssessment {
+  id            String   @id @default(cuid())
+  caseId        String
+  category      String // ROUTINE | REVIEW | URGENT | REFERRAL
+  priority      Int      @default(3)
+  method        String   @default("RULE_ENGINE") // RULE_ENGINE | AI_ASSISTED | HUMAN_OVERRIDE
+  rationale     String?
+  matchedRulesJson String @default("[]")
+  previousCategory String?
+  isOverride    Boolean  @default(false)
+  assessedById  String? // null when produced by the deterministic rule engine
+  isCurrent     Boolean  @default(true)
+  createdAt     DateTime @default(now())
+
+  case       Case  @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  assessedBy User? @relation(fields: [assessedById], references: [id])
+
+  @@index([caseId])
+}
+
+model UrgencyFlag {
+  id         String   @id @default(cuid())
+  caseId     String
+  code       String // stable rule id, e.g. RED_FLAG_CHEST_PAIN
+  label      String // human phrasing, e.g. "Chest pain reported"
+  detail     String?
+  severity   String   @default("HIGH") // CRITICAL | HIGH | MODERATE
+  source     String   @default("RULE_ENGINE") // RULE_ENGINE | AI_ASSISTED
+  matchedText String? // the exact patient phrase that triggered it
+  ruleId     String?
+  requiresHumanReview Boolean @default(true)
+  isAcknowledged Boolean @default(false)
+  acknowledgedById String?
+  acknowledgedAt DateTime?
+  acknowledgeNote String?
+  createdAt  DateTime @default(now())
+
+  case         Case  @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  acknowledgedBy User? @relation(fields: [acknowledgedById], references: [id])
+
+  @@index([caseId])
+  @@index([severity])
+}
+
+model FollowUpQuestion {
+  id         String   @id @default(cuid())
+  caseId     String
+  question   String
+  // English translation of `question`, shown beside it for non-English
+  // languages. Null when the question is English.
+  questionEn String?
+  rationale  String?
+  targetRole String   @default("PATIENT") // PATIENT | HEALTH_WORKER
+  language   String   @default("en")
+  source     String   @default("AI_ASSISTED") // AI_ASSISTED | HUMAN
+  status     String   @default("PENDING") // PENDING | ASKED | ANSWERED | DISMISSED
+  answer     String?
+  askedById  String?
+  askedAt    DateTime?
+  answeredAt DateTime?
+  createdAt  DateTime @default(now())
+
+  case    Case  @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  askedBy User? @relation(fields: [askedById], references: [id])
+
+  @@index([caseId])
+}
+
+model MissingInfoItem {
+  id         String   @id @default(cuid())
+  caseId     String
+  label      String
+  detail     String?
+  importance String   @default("IMPORTANT") // CRITICAL | IMPORTANT | OPTIONAL
+  source     String   @default("AI_ASSISTED") // AI_ASSISTED | HUMAN
+  status     String   @default("OPEN") // OPEN | REQUESTED | PROVIDED | DISMISSED
+  requestedFrom String? // PATIENT | HEALTH_WORKER
+  requestedAt DateTime?
+  providedValue String?
+  providedById String?
+  providedAt  DateTime?
+  createdById String?
+  createdAt  DateTime @default(now())
+
+  case        Case  @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  providedBy  User? @relation("MissingInfoProvidedBy", fields: [providedById], references: [id])
+  createdBy   User? @relation("MissingInfoCreatedBy", fields: [createdById], references: [id])
+
+  @@index([caseId])
+}
+
+// ------------------------------------------------------- Human review layer --
+
+model Review {
+  id            String   @id @default(cuid())
+  caseId        String
+  reviewerId    String
+  reviewerRole  String
+  stage         String // HEALTH_WORKER | NURSE | DOCTOR | MEDICAL_OFFICER
+  notes         String?
+  findings      String?
+  decision      String // FORWARD | REQUEST_INFO | REFER | FOLLOW_UP | CLOSE | ESCALATE | REOPEN | ACKNOWLEDGE
+  decisionNote  String?
+  triageCategoryBefore String?
+  triageCategoryAfter  String?
+  timeSpentSeconds Int?
+  isAddendum    Boolean  @default(false)
+  supersedesId  String?
+  createdAt     DateTime @default(now())
+
+  case     Case @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  reviewer User @relation(fields: [reviewerId], references: [id])
+
+  @@index([caseId])
+  @@index([reviewerId])
+}
+
+model Referral {
+  id             String   @id @default(cuid())
+  caseId         String
+  referralCode   String   @unique
+  fromFacilityId String
+  toFacilityId   String?
+  toFacilityName String? // free text when referring outside the network
+  reason         String
+  clinicalSummary String?
+  urgency        String   @default("ROUTINE") // ROUTINE | URGENT | EMERGENCY
+  status         String   @default("DRAFT") // DRAFT | AI_DRAFTED | PENDING_REVIEW | APPROVED | SENT | ACKNOWLEDGED | CANCELLED
+  draftText      String? // AI-assisted draft — preserved as-is
+  draftJson      String   @default("{}")
+  finalText      String? // human-approved version
+  aiAssisted     Boolean  @default(true)
+  humanReviewed  Boolean  @default(false)
+  createdById    String
+  approvedById   String?
+  approvedAt     DateTime?
+  sentAt         DateTime?
+  acknowledgedAt DateTime?
+  acknowledgementNote String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  case         Case      @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  fromFacility Facility  @relation("ReferralFrom", fields: [fromFacilityId], references: [id])
+  toFacility   Facility? @relation("ReferralTo", fields: [toFacilityId], references: [id])
+  createdBy    User      @relation("ReferralCreatedBy", fields: [createdById], references: [id])
+  approvedBy   User?     @relation("ReferralApprovedBy", fields: [approvedById], references: [id])
+
+  @@index([caseId])
+  @@index([status])
+}
+
+model FollowUp {
+  id            String   @id @default(cuid())
+  caseId        String
+  facilityId    String
+  reason        String
+  instructions  String?
+  dueDate       DateTime
+  status        String   @default("SCHEDULED") // SCHEDULED | DUE | COMPLETED | MISSED | CANCELLED
+  reminderSentAt DateTime?
+  assignedToId  String?
+  completedById String?
+  completedAt   DateTime?
+  completionNote String?
+  createdById   String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  case       Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  facility   Facility @relation(fields: [facilityId], references: [id])
+  assignedTo User?    @relation("FollowUpAssignedTo", fields: [assignedToId], references: [id])
+  completedBy User?   @relation("FollowUpCompletedBy", fields: [completedById], references: [id])
+  createdBy  User     @relation("FollowUpCreatedBy", fields: [createdById], references: [id])
+
+  @@index([caseId])
+  @@index([status])
+  @@index([dueDate])
+}
+
+// ------------------------------------------------------- Governance layer --
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  caseId      String?
+  actorId     String?
+  actorName   String   @default("System")
+  actorRole   String   @default("SYSTEM")
+  action      String // LOGIN | CASE_CREATED | PATIENT_SUBMITTED | AI_PROCESSING | AI_EXTRACTION | OCR_COMPLETED | INFORMATION_CORRECTED | NOTE_CREATED | PRIORITY_CHANGED | ASSIGNMENT_CHANGED | REFERRAL_CREATED | FOLLOWUP_CREATED | CASE_CLOSED | ...
+  entityType  String   @default("Case")
+  entityId    String?
+  summary     String
+  previousValue String?
+  newValue    String?
+  metadataJson String  @default("{}")
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime @default(now())
+
+  case  Case? @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  actor User? @relation(fields: [actorId], references: [id])
+
+  @@index([caseId])
+  @@index([actorId])
+  @@index([action])
+  @@index([createdAt])
+}
+
+model Notification {
+  id         String   @id @default(cuid())
+  userId     String?
+  roleKey    String? // broadcast to a role
+  facilityId String?
+  caseId     String?
+  title      String
+  message    String
+  type       String   @default("INFO") // INFO | ACTION_REQUIRED | URGENT | ASSIGNMENT | FOLLOWUP
+  severity   String   @default("NORMAL") // NORMAL | HIGH | CRITICAL
+  link       String?
+  isRead     Boolean  @default(false)
+  readAt     DateTime?
+  createdAt  DateTime @default(now())
+
+  user     User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  facility Facility? @relation(fields: [facilityId], references: [id])
+  case     Case?     @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([roleKey])
+  @@index([isRead])
+}
+
+model Setting {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  valueJson   String   @default("{}")
+  category    String   @default("GENERAL") // GENERAL | AI | SECURITY | LANGUAGE | RETENTION | TRIAGE
+  label       String?
+  description String?
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+  createdAt   DateTime @default(now())
+
+  updatedBy User? @relation(fields: [updatedById], references: [id])
+}

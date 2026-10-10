@@ -1,0 +1,151 @@
+{
+  "schema_version": "mimosa-task-review/v2",
+  "run_id": "20260921T131747390Z-27444-4f3faac25cb2",
+  "run_status": "completed",
+  "errors": [],
+  "coverage": {
+    "schema_version": "mimosa-hook-coverage/v1",
+    "status": "complete",
+    "scope": "hook_observed_diff",
+    "baseline": {
+      "complete": true,
+      "captured_files": 175,
+      "candidate_limit": 5000,
+      "truncated": false,
+      "enumeration_error_count": 0,
+      "snapshot_error_count": 0,
+      "compensated_target_count": 3
+    },
+    "change_tracking": {
+      "touched_observed": 3,
+      "touched_retained": 3,
+      "truncated": false,
+      "bash_mutation": true,
+      "bash_discovered": 3,
+      "bash_discovery_limit": 80,
+      "bash_discovery_truncated": false
+    },
+    "candidates": {
+      "eligible_files": 3,
+      "selected_files": 3,
+      "limit": 20,
+      "truncated": false
+    },
+    "scanning": {
+      "required_files": 3,
+      "scanned_files": 3,
+      "skipped_files": 0,
+      "failed_files": 0,
+      "project_checks_required": 0,
+      "project_checks_completed": 0
+    },
+    "notification": {
+      "eligible_findings": 0,
+      "detailed_findings": 0,
+      "detail_limit": 3,
+      "truncated": false
+    },
+    "reason_counts": {},
+    "reasons": [],
+    "reasons_truncated": false
+  },
+  "generated_at": "2026-09-21T13:17:47.390Z",
+  "session_id": "sess_f9cb2ee4-b9e7-40ea-b061-797b690201e3",
+  "target": ".",
+  "revision": null,
+  "rules_version": "unavailable",
+  "diff_hash": "0929a9a83c7030b3072281d5d91da8d32f5279191d342e18be20a08397391649",
+  "diff": {
+    "algorithm": "sha256",
+    "changed_file_count": 3,
+    "changed_files": [
+      {
+        "file": "ml/filter_medical.py",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 76
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "23a2ed63aebcf845bbfadc51d1cc69465ec6cc2d492ebfa189727677ad3734a9"
+      },
+      {
+        "file": "ml/predict.py",
+        "ranges": [
+          {
+            "start": 36,
+            "end": 36
+          }
+        ],
+        "before_hash": "a951ed0b4c040aa31d79d33094cddd83cd6f4ab2de2a6fae1d171dca9dfa3b89",
+        "after_hash": "9dc060471f43f21d2b4a00ea18e5d74954f29a9674a91f65d9ebf38945b5e3cc"
+      },
+      {
+        "file": "ml/prepare_dataset.py",
+        "ranges": [
+          {
+            "start": 39,
+            "end": 39
+          },
+          {
+            "start": 63,
+            "end": 63
+          }
+        ],
+        "before_hash": "0863abeafbb1a9aa8f31b282ad5a628463e082fd28d0486a0b5133f5643bce99",
+        "after_hash": "221654ec286d16e7099e57a60ef39626c64af79cbdc3531864dd750ea43d2a0a"
+      }
+    ]
+  },
+  "timing": {
+    "started_at": "2026-09-21T13:17:46.083Z",
+    "completed_at": "2026-09-21T13:17:47.390Z",
+    "duration_ms": 1307,
+    "measurement": "hook_wall_clock"
+  },
+  "tokens": {
+    "input": 0,
+    "output": 0,
+    "total": 0,
+    "model_calls": 0,
+    "measurement": "known-zero"
+  },
+  "telemetry": {
+    "schemaVersion": "mimosa-gate-telemetry/v1",
+    "profile": "gate",
+    "operation": "Stop",
+    "outcome": "complete",
+    "latencyMs": 1307,
+    "peakMemoryBytes": 145694720,
+    "memoryMeasurement": "max-observed-process-rss",
+    "scannedFiles": 3,
+    "cache": {
+      "hits": 0,
+      "misses": 0,
+      "measurement": "not-applicable"
+    },
+    "denyCount": 0,
+    "tokens": {
+      "input": 0,
+      "output": 0,
+      "total": 0,
+      "modelCalls": 0,
+      "measurement": "known-zero"
+    }
+  },
+  "finding_count": 0,
+  "rewake_finding_count": 0,
+  "evidence_boundary": {
+    "scan": "candidate",
+    "static_fix_verification": "observed_static_only",
+    "runtime_verification": "not_performed"
+  },
+  "finding_events": [],
+  "findings": [],
+  "artifacts": {
+    "immutable_report": ".mimosa/reports/task-review-sess_f9cb2ee4-b9e7-40ea-b061-797b690201e3-20260921T131747390Z-27444-4f3faac25cb2.json",
+    "latest_report": ".mimosa/reports/task-review-sess_f9cb2ee4-b9e7-40ea-b061-797b690201e3.json",
+    "history_summary": ".mimosa/history/run-20260921T131747390Z-27444-4f3faac25cb2.json"
+  }
+}

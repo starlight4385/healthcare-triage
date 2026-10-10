@@ -1,0 +1,276 @@
+'use client';
+
+import * as React from 'react';
+import {
+  Building2,
+  Check,
+  Clock,
+  PauseCircle,
+  Printer,
+  Stethoscope,
+  UserRoundCheck,
+} from 'lucide-react';
+
+import { Badge, CountPill } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { CategoryBadge, StatusBadge } from '@/components/ui/domain-badges';
+import {
+  ROLE_LABELS,
+  TONE_CLASSES,
+  WORKFLOW_SEQUENCE,
+  WORKFLOW_STATE_LABELS,
+  languageLabel,
+  type RoleKey,
+  type WorkflowState,
+} from '@/lib/constants';
+import { sequenceIndex } from '@/lib/workflow';
+import { cn, formatDateTime, formatDuration, initials } from '@/lib/utils';
+import type { CaseDetail } from '@/server/queries';
+
+/**
+ * Sticky case header: identity, state and the workflow stepper.
+ *
+ * The stepper is generated from WORKFLOW_SEQUENCE + sequenceIndex(), so it can
+ * never drift from the state machine. The parked AWAITING_INFORMATION state is
+ * deliberately rendered as a DIFFERENT shape (an amber parked band, not a step
+ * on the rail) because the case genuinely is not progressing — it is waiting for
+ * a human to supply information, and it will resume where it left off.
+ *
+ * The stepper's job is orientation, not decoration: a reviewer must be able to
+ * see at a glance where the case is, what has already happened, and — when the
+ * case is parked — that it has left the queue rather than stalled inside it.
+ */
+
+/** One node on the workflow rail. Every state keeps its own unmistakable look. */
+function StepNode({
+  state,
+  position,
+  status,
+  isLast,
+  nextStatus,
+}: {
+  state: WorkflowState;
+  position: number;
+  status: 'done' | 'current' | 'upcoming';
+  isLast: boolean;
+  nextStatus: 'done' | 'current' | 'upcoming';
+}) {
+  const passed = status === 'done';
+
+  return (
+    <li className="flex min-w-[4.75rem] flex-1 flex-col items-center px-0.5">
+      <div className="flex w-full items-center" aria-hidden>
+        <span
+          className={cn(
+            'h-[3px] flex-1 rounded-full',
+            position === 0
+              ? 'opacity-0'
+              : passed
+                ? 'bg-gradient-to-r from-[var(--success)]/45 to-[var(--success)]'
+                : 'bg-border',
+          )}
+        />
+        <span
+          className={cn(
+            'flex size-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold transition-all duration-200',
+            passed && 'bg-[var(--success)] text-white shadow-xs',
+            status === 'current' &&
+              'bg-card text-primary ring-2 ring-[var(--ring)] shadow-[var(--shadow-glow)]',
+            status === 'upcoming' && 'bg-muted text-muted-foreground ring-1 ring-inset ring-border',
+          )}
+        >
+          {passed ? <Check className="size-3.5" aria-hidden /> : position + 1}
+        </span>
+        <span
+          className={cn(
+            'h-[3px] flex-1 rounded-full',
+            isLast
+              ? 'opacity-0'
+              : nextStatus === 'upcoming'
+                ? 'bg-border'
+                : 'bg-gradient-to-r from-[var(--success)]/45 to-[var(--success)]',
+          )}
+        />
+      </div>
+
+      <span
+        title={WORKFLOW_STATE_LABELS[state]}
+        aria-current={status === 'current' ? 'step' : undefined}
+        className={cn(
+          'mt-2 max-w-[6.5rem] text-center text-[10px] leading-tight',
+          status === 'current' ? 'font-semibold text-foreground' : 'text-muted-foreground',
+        )}
+      >
+        {WORKFLOW_STATE_LABELS[state]}
+      </span>
+    </li>
+  );
+}
+
+export function CaseHeader({ caseRecord }: { caseRecord: CaseDetail }) {
+  const state = caseRecord.workflowState as WorkflowState;
+  const index = sequenceIndex(state);
+  const parked = state === 'AWAITING_INFORMATION';
+  const closed = state === 'CLOSED';
+  const unacknowledged = caseRecord.urgencyFlags.filter((flag) => !flag.isAcknowledged).length;
+  const submitted = caseRecord.submittedAt ?? caseRecord.createdAt;
+
+  const [elapsed, setElapsed] = React.useState(() => formatDuration(submitted));
+  React.useEffect(() => {
+    const tick = () => setElapsed(formatDuration(submitted));
+    tick();
+    const timer = window.setInterval(tick, 60_000);
+    return () => window.clearInterval(timer);
+  }, [submitted]);
+
+  const statusOf = (position: number): 'done' | 'current' | 'upcoming' => {
+    if (closed || index > position) return 'done';
+    if (!closed && index === position) return 'current';
+    return 'upcoming';
+  };
+
+  return (
+    <header className="glass sticky top-0 z-20 -mx-4 mb-4 border-b border-border/70 px-4 py-3 shadow-sm lg:-mx-6 lg:px-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-3">
+          {/* Patient avatar — initials only, never a photo of a patient. */}
+          <span
+            aria-hidden
+            className="mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-2xl bg-[image:var(--gradient-brand)] text-sm font-semibold tracking-tight text-primary-foreground shadow-sm"
+          >
+            {initials(caseRecord.patient.fullName)}
+          </span>
+
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="font-mono text-lg font-semibold tracking-tight">
+                {caseRecord.caseCode}
+              </h1>
+              <StatusBadge status={caseRecord.status} />
+              <CategoryBadge category={caseRecord.triageCategory} />
+              <Badge variant="outline">Priority {caseRecord.priority}</Badge>
+              {caseRecord.urgencyFlags.length > 0 ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <CountPill
+                    count={caseRecord.urgencyFlags.length}
+                    tone={unacknowledged > 0 ? 'urgent' : 'neutral'}
+                    label={`${caseRecord.urgencyFlags.length} urgency signal(s)`}
+                  />
+                  <span className="text-xs text-muted-foreground">
+                    {unacknowledged > 0
+                      ? `urgency signal${caseRecord.urgencyFlags.length === 1 ? '' : 's'}`
+                      : 'all acknowledged'}
+                  </span>
+                </span>
+              ) : (
+                <span className="text-xs text-muted-foreground">no urgency signals</span>
+              )}
+              {caseRecord.requiresInfo ? <Badge tone="warning">Information requested</Badge> : null}
+              {caseRecord.reopenedCount > 0 ? (
+                <Badge tone="neutral">Reopened ×{caseRecord.reopenedCount}</Badge>
+              ) : null}
+            </div>
+
+            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+              <span className="text-sm font-semibold text-foreground">
+                {caseRecord.patient.fullName}
+              </span>
+              <span>
+                {caseRecord.patient.age === null
+                  ? 'Age not recorded'
+                  : `${caseRecord.patient.age} ${
+                      caseRecord.patient.ageUnit === 'months' ? 'months' : 'years'
+                    }`}
+              </span>
+              <span>{caseRecord.patient.gender ? caseRecord.patient.gender.toLowerCase() : '—'}</span>
+              <span className="inline-flex items-center gap-1.5">
+                <Building2 className="size-3.5" aria-hidden />
+                {caseRecord.facility.name}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Stethoscope className="size-3.5" aria-hidden />
+                {caseRecord.assignedTo
+                  ? `${caseRecord.assignedTo.fullName} (${
+                      ROLE_LABELS[caseRecord.assignedTo.roleKey as RoleKey] ??
+                      caseRecord.assignedTo.roleKey
+                    })`
+                  : 'Shared queue — not assigned'}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Clock className="size-3.5" aria-hidden />
+                <span suppressHydrationWarning>
+                  Waiting {elapsed} · submitted {formatDateTime(submitted)}
+                </span>
+              </span>
+              <span>
+                {languageLabel(caseRecord.preferredLanguage)} (
+                {languageLabel(caseRecord.preferredLanguage, true)})
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="no-print flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => window.print()}>
+            <Printer aria-hidden />
+            Print case sheet
+          </Button>
+        </div>
+      </div>
+
+      {/* --------------------------------------------------------- stepper -- */}
+      <div className="mt-3.5">
+        {parked ? (
+          <div
+            className={cn(
+              'flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border px-3.5 py-2.5',
+              TONE_CLASSES.warning.soft,
+            )}
+          >
+            <span className="inline-flex items-center gap-2 text-[13px] font-semibold text-[var(--warning)]">
+              <PauseCircle className="size-4" aria-hidden />
+              Parked — awaiting information
+            </span>
+            <span className="text-xs leading-relaxed text-muted-foreground">
+              The case has left the review queue. It returns to{' '}
+              <strong className="font-semibold text-foreground">
+                {caseRecord.resumeState
+                  ? (WORKFLOW_STATE_LABELS[caseRecord.resumeState as WorkflowState] ??
+                    caseRecord.resumeState)
+                  : 'Health Worker Review'}
+              </strong>{' '}
+              when the information is provided. Nothing recorded earlier is lost.
+            </span>
+          </div>
+        ) : (
+          <ol className="flex items-start gap-0 overflow-x-auto scroll-slim pb-1">
+            {WORKFLOW_SEQUENCE.map((step, stepIndex) => (
+              <StepNode
+                key={step}
+                state={step}
+                position={stepIndex}
+                status={statusOf(stepIndex)}
+                isLast={closed ? false : stepIndex === WORKFLOW_SEQUENCE.length - 1}
+                nextStatus={statusOf(stepIndex + 1)}
+              />
+            ))}
+            {closed ? (
+              <li className="flex min-w-[4.75rem] flex-1 flex-col items-center px-0.5">
+                <div className="flex w-full items-center" aria-hidden>
+                  <span className="h-[3px] flex-1 rounded-full bg-gradient-to-r from-[var(--success)]/45 to-[var(--success)]" />
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[var(--success)] text-white shadow-xs">
+                    <UserRoundCheck className="size-3.5" />
+                  </span>
+                  <span className="h-[3px] flex-1 rounded-full opacity-0" />
+                </div>
+                <span className="mt-2 text-center text-[10px] font-semibold leading-tight text-foreground">
+                  Closed
+                </span>
+              </li>
+            ) : null}
+          </ol>
+        )}
+      </div>
+    </header>
+  );
+}

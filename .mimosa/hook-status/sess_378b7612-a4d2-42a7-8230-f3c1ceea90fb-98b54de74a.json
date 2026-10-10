@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "mimosa-hook-status/v1",
+  "recordedAt": "2026-10-09T16:31:07.109Z",
+  "sessionId": "sess_378b7612-a4d2-42a7-8230-f3c1ceea90fb",
+  "event": "PostToolUse",
+  "toolName": "Edit",
+  "file": "C:\\Users\\hamma\\.zcode\\cli\\memories\\projects\\default-4446d326842b249b\\memory\\MEMORY.md",
+  "outcome": "clear",
+  "coverage": "complete",
+  "findingCount": 0,
+  "durationMs": 8,
+  "hostState": "hook_complete",
+  "reportHint": ".mimosa/reports/"
+}
