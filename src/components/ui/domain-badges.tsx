@@ -40,16 +40,26 @@ export function CategoryBadge({
   category,
   className,
   showDot = true,
+  showColor = true,
 }: {
   category: string;
   className?: string;
   showDot?: boolean;
+  showColor?: boolean;
 }) {
   const meta = TRIAGE_CATEGORY_META[category as TriageCategory];
   if (!meta) return <Badge className={className}>{category}</Badge>;
   return (
-    <Badge tone={meta.tone} dot={showDot} className={cn('uppercase', className)} title={meta.description}>
-      {meta.label}
+    <Badge
+      tone={meta.tone}
+      dot={showDot}
+      className={cn('uppercase font-semibold tracking-wide inline-flex items-center gap-1.5', className)}
+      title={`${meta.label} (${meta.color}): ${meta.description}`}
+    >
+      <span>{meta.label}</span>
+      {showColor ? (
+        <span className="text-[10px] font-medium opacity-80 lowercase">({meta.color})</span>
+      ) : null}
     </Badge>
   );
 }
@@ -141,19 +151,23 @@ export function ReportKindBadge({ kind, className }: { kind: string; className?:
 export function CategoryLegend({ className }: { className?: string }) {
   return (
     <div className={cn('flex flex-wrap items-center gap-2', className)}>
-      {(Object.keys(TRIAGE_CATEGORY_META) as TriageCategory[]).map((key) => (
-        <span
-          key={key}
-          className={cn(
-            'inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset',
-            TONE_CLASSES[TRIAGE_CATEGORY_META[key].tone].badge,
-          )}
-          title={TRIAGE_CATEGORY_META[key].description}
-        >
-          <span className={cn('size-1.5 rounded-full', TONE_CLASSES[TRIAGE_CATEGORY_META[key].tone].dot)} />
-          {TRIAGE_CATEGORY_META[key].label}
-        </span>
-      ))}
+      {(Object.keys(TRIAGE_CATEGORY_META) as TriageCategory[]).map((key) => {
+        const meta = TRIAGE_CATEGORY_META[key];
+        return (
+          <span
+            key={key}
+            className={cn(
+              'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium ring-1 ring-inset',
+              TONE_CLASSES[meta.tone].badge,
+            )}
+            title={meta.description}
+          >
+            <span className={cn('size-2 rounded-full shrink-0 ring-1 ring-black/10 dark:ring-white/20', TONE_CLASSES[meta.tone].dot)} />
+            <span className="font-semibold">{meta.label}</span>
+            <span className="text-[10px] opacity-80 font-normal lowercase">({meta.color})</span>
+          </span>
+        );
+      })}
     </div>
   );
 }

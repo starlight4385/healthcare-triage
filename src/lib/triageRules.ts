@@ -524,6 +524,33 @@ export const TRIAGE_RULES: TriageRule[] = [
     configurable: true,
     defaultEnabled: true,
   },
+  {
+    id: 'RULE_SPECIALIST_REFERRAL',
+    code: 'WARNING_SIGN_REFERRAL',
+    label: 'Higher facility or specialist referral required',
+    detail: 'Patient or provider indicated higher facility care, specialist consultation, or tertiary transfer is required.',
+    severity: 'MODERATE',
+    forcesCategory: TRIAGE_CATEGORY.REFERRAL,
+    patterns: [
+      'referral',
+      'refer to specialist',
+      'specialist consultation',
+      'higher facility',
+      'tertiary hospital',
+      'district hospital',
+      'referral required',
+      'referral needed',
+      'reffer',
+      'bade hospital',
+      'बड़े अस्पताल',
+      'रेफरल',
+      'रेफर',
+    ],
+    rationale:
+      'Inter-facility escalation or specialist transfer indicated. The case is routed to the Referral queue for professional review.',
+    configurable: true,
+    defaultEnabled: true,
+  },
 ];
 
 export interface RuleMatch {

@@ -30,7 +30,7 @@ export function Badge({ className, variant, tone, dot, children, ...props }: Bad
   return (
     <span className={cn(badgeVariants({ variant }), toneClass, className)} {...props}>
       {dot && tone ? (
-        <span className={cn('size-1.5 rounded-full', TONE_CLASSES[tone].dot)} aria-hidden />
+        <span className={cn('size-2 rounded-full shrink-0 ring-1 ring-black/10 dark:ring-white/25', TONE_CLASSES[tone].dot)} aria-hidden />
       ) : null}
       {children}
     </span>

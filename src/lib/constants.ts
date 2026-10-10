@@ -61,31 +61,39 @@ export type TriageCategory = (typeof TRIAGE_CATEGORY)[keyof typeof TRIAGE_CATEGO
 
 export const TRIAGE_CATEGORY_META: Record<
   TriageCategory,
-  { label: string; description: string; priority: number; tone: ToneKey }
+  { label: string; description: string; priority: number; tone: ToneKey; color: string; emoji: string }
 > = {
   URGENT: {
     label: 'Urgent',
     description: 'Configured warning signs detected — needs a qualified professional now.',
     priority: 1,
     tone: 'urgent',
-  },
-  REFERRAL: {
-    label: 'Referral',
-    description: 'Likely to need a higher facility; prepare for professional review.',
-    priority: 2,
-    tone: 'referral',
+    color: 'Red',
+    emoji: '🔴',
   },
   REVIEW: {
     label: 'Review',
     description: 'Information needs a clinician to look at it before any decision.',
     priority: 3,
     tone: 'review',
+    color: 'Yellow',
+    emoji: '🟡',
   },
   ROUTINE: {
     label: 'Routine',
     description: 'No configured warning signs found. Normal queue order.',
     priority: 4,
     tone: 'routine',
+    color: 'Green',
+    emoji: '🟢',
+  },
+  REFERRAL: {
+    label: 'Referral',
+    description: 'Likely to need a higher facility; prepare for professional review.',
+    priority: 2,
+    tone: 'referral',
+    color: 'Blue',
+    emoji: '🔵',
   },
 };
 
@@ -491,11 +499,11 @@ export const TONE_CLASSES: Record<ToneKey, ToneClassSet> = {
     solid: 'bg-emerald-500',
   },
   review: {
-    badge: 'bg-sky-50 text-sky-700 ring-sky-600/20 dark:bg-sky-500/10 dark:text-sky-300 dark:ring-sky-400/25',
-    dot: 'bg-sky-500 dark:bg-sky-400',
-    soft: 'bg-sky-50 border-sky-200 dark:bg-sky-500/10 dark:border-sky-500/25',
-    text: 'text-sky-700 dark:text-sky-300',
-    solid: 'bg-sky-500',
+    badge: 'bg-amber-50 text-amber-800 ring-amber-600/25 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/25',
+    dot: 'bg-amber-500 dark:bg-amber-400',
+    soft: 'bg-amber-50 border-amber-200 dark:bg-amber-500/10 dark:border-amber-500/25',
+    text: 'text-amber-800 dark:text-amber-300',
+    solid: 'bg-amber-500',
   },
   urgent: {
     badge: 'bg-red-50 text-red-700 ring-red-600/20 dark:bg-red-500/10 dark:text-red-300 dark:ring-red-400/25',
@@ -512,11 +520,11 @@ export const TONE_CLASSES: Record<ToneKey, ToneClassSet> = {
     solid: 'bg-red-600',
   },
   referral: {
-    badge: 'bg-violet-50 text-violet-700 ring-violet-600/20 dark:bg-violet-500/10 dark:text-violet-300 dark:ring-violet-400/25',
-    dot: 'bg-violet-500 dark:bg-violet-400',
-    soft: 'bg-violet-50 border-violet-200 dark:bg-violet-500/10 dark:border-violet-500/25',
-    text: 'text-violet-700 dark:text-violet-300',
-    solid: 'bg-violet-500',
+    badge: 'bg-blue-50 text-blue-700 ring-blue-600/20 dark:bg-blue-500/10 dark:text-blue-300 dark:ring-blue-400/25',
+    dot: 'bg-blue-500 dark:bg-blue-400',
+    soft: 'bg-blue-50 border-blue-200 dark:bg-blue-500/10 dark:border-blue-500/25',
+    text: 'text-blue-700 dark:text-blue-300',
+    solid: 'bg-blue-500',
   },
   followup: {
     badge: 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/25',

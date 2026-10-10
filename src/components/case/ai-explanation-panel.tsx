@@ -15,7 +15,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Panel } from '@/components/ui/card';
 import { AiAssistBanner, Alert } from '@/components/ui/feedback';
-import { SourceBadge } from '@/components/ui/domain-badges';
+import { CategoryBadge, SourceBadge } from '@/components/ui/domain-badges';
 import { CategoryNotDiagnosisNote } from '@/components/dashboard/shared';
 import { cn } from '@/lib/utils';
 import {
@@ -499,12 +499,7 @@ export function AiExplanationPanel({
               {ruleEngine.map((assessment) => (
                 <li key={assessment.id} className="rounded-xl border border-border bg-muted/20 p-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge
-                      tone={TRIAGE_CATEGORY_META[assessment.category as TriageCategory]?.tone ?? 'neutral'}
-                    >
-                      {TRIAGE_CATEGORY_META[assessment.category as TriageCategory]?.label ??
-                        assessment.category}
-                    </Badge>
+                    <CategoryBadge category={assessment.category} showDot={true} />
                     <span className="text-[11px] text-muted-foreground">
                       priority <span className="tabular-nums">{assessment.priority}</span> ·{' '}
                       {assessment.isCurrent ? 'current' : 'superseded'} ·{' '}

@@ -39,6 +39,7 @@ import { Alert } from '@/components/ui/feedback';
 import { Field, Input, Select, Textarea } from '@/components/ui/input';
 import { useCaseAction, fieldErrorLine, type CaseViewer, type StaffOption } from '@/components/case/use-case-action';
 import { RequestInfoDialog } from '@/components/case/missing-info-panel';
+import { CategoryBadge } from '@/components/ui/domain-badges';
 import { cn } from '@/lib/utils';
 import type { CaseDetail } from '@/server/queries';
 
@@ -392,7 +393,7 @@ export function ActionPanel({
                 <Button
                   variant="outline"
                   size="sm"
-                  className="w-full justify-start"
+                  className="w-full justify-between"
                   onClick={() => {
                     setCategory(caseRecord.triageCategory);
                     setPriority(String(caseRecord.priority));
@@ -401,8 +402,11 @@ export function ActionPanel({
                     setCategoryOpen(true);
                   }}
                 >
-                  <ArrowUpRight aria-hidden />
-                  Change triage category
+                  <span className="inline-flex items-center gap-2 truncate">
+                    <ArrowUpRight aria-hidden />
+                    <span>Change triage category</span>
+                  </span>
+                  <CategoryBadge category={caseRecord.triageCategory} showDot={true} className="text-[10px] px-2 py-0.5 shrink-0" />
                 </Button>
               ) : null}
             </div>
@@ -631,33 +635,34 @@ export function ActionPanel({
           <DialogBody className="space-y-3">
             {dialogError ? <Alert tone="danger" title={dialogError} /> : null}
 
-            <div className="rounded-md border border-border bg-muted/40 p-3 text-xs">
-              <p className="font-medium text-foreground">Context for this decision</p>
-              <p className="mt-1">
-                Current category:{' '}
-                <strong className="font-semibold">
-                  {TRIAGE_CATEGORY_META[caseRecord.triageCategory as TriageCategory]?.label ??
-                    caseRecord.triageCategory}
-                </strong>{' '}
-                (priority {caseRecord.priority}).
-              </p>
+            <div className="rounded-xl border border-border bg-muted/40 p-3.5 text-xs space-y-2.5">
+              <div className="flex items-center justify-between border-b border-border/40 pb-2">
+                <span className="font-semibold text-foreground">Context for this decision</span>
+                <span className="text-[10px] text-muted-foreground uppercase font-mono tracking-wider">Human Override</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-muted-foreground">Current category:</span>
+                <CategoryBadge category={caseRecord.triageCategory} showDot={true} />
+                <span className="text-muted-foreground font-mono text-[11px]">(Priority {caseRecord.priority})</span>
+              </div>
               {latestRuleEngine ? (
-                <p className="mt-1 text-muted-foreground">
-                  The deterministic safety layer assessed this case as{' '}
-                  <strong className="font-semibold">
-                    {TRIAGE_CATEGORY_META[latestRuleEngine.category as TriageCategory]?.label ??
-                      latestRuleEngine.category}
-                  </strong>
-                  {latestRuleEngine.rationale ? ` — ${latestRuleEngine.rationale}` : ''}
-                </p>
+                <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                  <span className="text-muted-foreground">Deterministic safety layer:</span>
+                  <CategoryBadge category={latestRuleEngine.category} showDot={true} />
+                  {latestRuleEngine.rationale ? (
+                    <span className="text-muted-foreground text-[11px] truncate max-w-sm">
+                      — {latestRuleEngine.rationale}
+                    </span>
+                  ) : null}
+                </div>
               ) : (
-                <p className="mt-1 text-muted-foreground">
+                <p className="text-muted-foreground">
                   No rule-engine assessment has been recorded yet.
                 </p>
               )}
-              <p className="mt-1 text-muted-foreground">
+              <p className="text-[11px] text-muted-foreground pt-1 border-t border-border/40">
                 {caseRecord.urgencyFlags.length} urgency signal
-                {caseRecord.urgencyFlags.length === 1 ? '' : 's'} are on this case. Signals are
+                {caseRecord.urgencyFlags.length === 1 ? '' : 's'} on this case. Signals are
                 retained even when the category is changed.
               </p>
             </div>
@@ -669,11 +674,14 @@ export function ActionPanel({
                   value={category}
                   onChange={(event) => setCategory(event.target.value)}
                 >
-                  {(Object.keys(TRIAGE_CATEGORY_META) as TriageCategory[]).map((key) => (
-                    <option key={key} value={key}>
-                      {TRIAGE_CATEGORY_META[key].label} — {TRIAGE_CATEGORY_META[key].description}
-                    </option>
-                  ))}
+                  {(Object.keys(TRIAGE_CATEGORY_META) as TriageCategory[]).map((key) => {
+                    const m = TRIAGE_CATEGORY_META[key];
+                    return (
+                      <option key={key} value={key}>
+                        {m.emoji} {m.label} ({m.color}) — {m.description}
+                      </option>
+                    );
+                  })}
                 </Select>
               </Field>
               <Field label="Priority (1 = highest)" htmlFor="priority-select">
@@ -684,11 +692,22 @@ export function ActionPanel({
                 >
                   {['1', '2', '3', '4'].map((value) => (
                     <option key={value} value={value}>
-                      {value}
+                      Priority {value} {value === '1' ? '(Immediate / Highest)' : value === '4' ? '(Routine)' : ''}
                     </option>
                   ))}
                 </Select>
               </Field>
+            </div>
+
+            {/* Target category colored circle card */}
+            <div className="flex items-center justify-between rounded-xl border border-border/70 bg-card p-3 shadow-2xs">
+              <div className="flex items-center gap-2.5">
+                <span className="text-xs text-muted-foreground">Selected target:</span>
+                <CategoryBadge category={category} showDot={true} className="text-xs px-2.5 py-1" />
+              </div>
+              <div className="text-[11px] text-muted-foreground">
+                Priority: <span className="font-semibold text-foreground">{priority}</span>
+              </div>
             </div>
 
             <Field
@@ -703,6 +722,7 @@ export function ActionPanel({
                 onChange={(event) => setCategoryReason(event.target.value)}
                 rows={3}
                 maxLength={500}
+                placeholder="e.g. Clinical assessment indicates patient requires urgent escalation due to worsening vitals."
               />
             </Field>
           </DialogBody>

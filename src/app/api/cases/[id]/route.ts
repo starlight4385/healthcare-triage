@@ -8,6 +8,7 @@ import { getCaseDetail } from '@/server/queries';
 import { updateCaseSchema } from '@/lib/validation';
 import { AUDIT_ACTIONS, type TriageCategory } from '@/lib/constants';
 import { CATEGORY_TO_PRIORITY } from '@/lib/workflow';
+import { TRIAGE_COLOR_META, type TriageColorCode } from '@/lib/triageColor';
 import {
   ApiError,
   ERROR_CODES,
@@ -222,6 +223,43 @@ export const PATCH = withApi(
             isCurrent: true,
           },
         });
+
+        // Sync TRIAGE_COLOR summary so the acuity hero badge reflects the override immediately
+        const newCat = body.triageCategory ?? caseRecord.triageCategory;
+        const colorMap: Record<string, TriageColorCode> = {
+          URGENT: 'RED',
+          REVIEW: 'YELLOW',
+          ROUTINE: 'GREEN',
+          REFERRAL: 'BLUE',
+        };
+        const targetColor = colorMap[newCat] ?? 'YELLOW';
+        const colorMeta = TRIAGE_COLOR_META[targetColor];
+        if (colorMeta) {
+          await tx.aISummary.updateMany({
+            where: { caseId: id, kind: 'TRIAGE_COLOR' },
+            data: { isCurrent: false },
+          });
+          await tx.aISummary.create({
+            data: {
+              caseId: id,
+              kind: 'TRIAGE_COLOR',
+              model: 'clinical-override',
+              promptVersion: 'v1',
+              summaryText: `Category updated to ${newCat} via clinical override: ${(body.categoryReason || '').trim() || 'Clinical reclassification'}.`,
+              contentJson: JSON.stringify({
+                color: targetColor,
+                colorLabel: colorMeta.label,
+                urgencyLevel: colorMeta.level,
+                rationale: `Category updated to ${newCat} via clinical override: ${(body.categoryReason || '').trim() || 'Clinical reclassification'}.`,
+                model: 'clinical-override',
+              }),
+              status: 'ACCEPTED',
+              isCurrent: true,
+              aiAssisted: false,
+              humanReviewed: true,
+            },
+          });
+        }
       }
       return tx.case.update({ where: { id }, data });
     });

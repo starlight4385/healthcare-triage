@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Lock, NotebookPen, Plus } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
+import { CategoryBadge } from '@/components/ui/domain-badges';
 import { Button } from '@/components/ui/button';
 import { Panel } from '@/components/ui/card';
 import { Alert, EmptyState } from '@/components/ui/feedback';
@@ -293,9 +294,14 @@ export function ReviewNotesPanel({
                     {review.timeSpentSeconds !== null
                       ? ` · ${Math.max(1, Math.round(review.timeSpentSeconds / 60))} min spent`
                       : ''}
-                    {review.triageCategoryBefore && review.triageCategoryAfter
-                      ? ` · category ${review.triageCategoryBefore} → ${review.triageCategoryAfter}`
-                      : ''}
+                    {review.triageCategoryBefore && review.triageCategoryAfter ? (
+                      <span className="inline-flex items-center gap-1.5 ml-2">
+                        <span>· category</span>
+                        <CategoryBadge category={review.triageCategoryBefore} className="text-[10px] px-2 py-0.5" />
+                        <span>→</span>
+                        <CategoryBadge category={review.triageCategoryAfter} className="text-[10px] px-2 py-0.5" />
+                      </span>
+                    ) : null}
                   </p>
 
                   {review.notes ? (
