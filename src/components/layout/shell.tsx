@@ -170,7 +170,7 @@ export function Sidebar({ counts, sections }: { counts: ShellCounts; sections: N
         >
           <Link
             href="/dashboard"
-            aria-label="Triage Support — home"
+            aria-label="Novum Triage — home"
             className={cn('flex min-w-0 items-center gap-2.5', collapsed && 'lg:justify-center')}
           >
             <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[image:var(--gradient-brand)] text-white shadow-sm">
@@ -182,7 +182,7 @@ export function Sidebar({ counts, sections }: { counts: ShellCounts; sections: N
                 collapsed && 'lg:hidden',
               )}
             >
-              Triage Support
+              Novum Triage
             </span>
           </Link>
 

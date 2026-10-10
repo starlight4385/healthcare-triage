@@ -18,8 +18,8 @@ const appMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: 'Triage Support Platform',
-    template: '%s · Triage Support Platform',
+    default: 'Novum Triage',
+    template: '%s · Novum Triage',
   },
   description:
     'Human-in-the-loop triage support for government hospitals, PHCs, health camps and clinics. Educational prototype — does not diagnose, prescribe, or replace qualified healthcare professionals.',

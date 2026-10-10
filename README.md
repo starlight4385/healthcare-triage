@@ -1,4 +1,4 @@
-# AI-Assisted Healthcare Triage Support Platform
+# Novum Triage — AI-Assisted Healthcare Triage Platform
 
 A human-in-the-loop triage-**support** prototype for public and workplace health settings:
 government hospitals, Primary Health Centres (PHCs), public health camps, company clinics,

@@ -345,7 +345,7 @@ function ProductMockup() {
                 <span className={cn('flex size-5 items-center justify-center rounded-md text-primary-foreground', GRADIENT)}>
                   <HeartPulse className="size-3" aria-hidden />
                 </span>
-                <span className="truncate text-[10px] font-semibold tracking-[-0.01em]">Triage Support</span>
+                <span className="truncate text-[10px] font-semibold tracking-[-0.01em]">Novum Triage</span>
               </div>
               {RAIL_ITEMS.map((item) => (
                 <div
@@ -468,11 +468,11 @@ export default function LandingPage() {
       {/* ------------------------------------------------------------ navbar -- */}
       <header className="glass sticky top-0 z-40 border-b border-border">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-          <Link href="/" className="flex items-center gap-2.5" aria-label="Triage Support Platform — home">
+          <Link href="/" className="flex items-center gap-2.5" aria-label="Novum Triage — home">
             <Wordmark />
             <span className="flex min-w-0 flex-col justify-center leading-none">
               <span className="hidden text-[0.9375rem] font-semibold tracking-[-0.01em] sm:block">
-                Triage Support
+                Novum Triage
               </span>
               <span className="mt-1 hidden text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground sm:block">
                 Clinical workflow
@@ -838,10 +838,10 @@ export default function LandingPage() {
         <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
           <div className="grid gap-10 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
             <div className="max-w-sm">
-              <Link href="/" className="flex items-center gap-2.5" aria-label="Triage Support Platform — home">
+              <Link href="/" className="flex items-center gap-2.5" aria-label="Novum Triage — home">
                 <Wordmark />
                 <span className="text-[0.9375rem] font-semibold tracking-[-0.01em]">
-                  Triage Support
+                  Novum Triage
                 </span>
               </Link>
               <p className="mt-4 text-xs leading-relaxed text-muted-foreground">

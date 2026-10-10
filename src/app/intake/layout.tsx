@@ -39,7 +39,7 @@ export default function IntakeLayout({ children }: { children: React.ReactNode }
             </span>
             <span className="min-w-0">
               <span className="block truncate text-[0.9375rem] font-semibold tracking-[-0.01em]">
-                Triage Support
+                Novum Triage
               </span>
               <span className="block truncate text-[11px] text-muted-foreground">
                 Health camp intake

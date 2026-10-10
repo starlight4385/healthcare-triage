@@ -1,4 +1,4 @@
-# Architecture — AI-Assisted Healthcare Triage Support Platform
+# Architecture — Novum Triage Platform
 
 This document is the technical companion to [`../README.md`](../README.md). It describes how a
 request travels through the system, why the read layer is centralised, what the AI pipeline does stage

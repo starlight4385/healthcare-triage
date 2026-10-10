@@ -48,17 +48,17 @@ export default async function SignupPage() {
 
         <div className="flex flex-1 items-start justify-center px-4 pb-14 pt-2 sm:px-8 lg:items-center lg:pt-0">
           <div className="w-full max-w-md animate-fade-up">
-            <h1 className="sr-only">Create an account on the Triage Support Platform</h1>
+            <h1 className="sr-only">Create an account on Novum Triage</h1>
 
             <Link
               href="/"
               className="mb-7 flex items-center gap-2.5"
-              aria-label="Triage Support Platform — home"
+              aria-label="Novum Triage — home"
             >
               <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[image:var(--gradient-brand)] text-primary-foreground shadow-sm">
                 <HeartPulse className="size-5" aria-hidden />
               </span>
-              <span className="text-base font-semibold tracking-[-0.01em]">Triage Support</span>
+              <span className="text-base font-semibold tracking-[-0.01em]">Novum Triage</span>
             </Link>
 
             <div className="mb-6">
@@ -87,7 +87,7 @@ export default async function SignupPage() {
           <span className="flex size-9 items-center justify-center rounded-xl bg-[image:var(--gradient-brand)] text-primary-foreground shadow-sm">
             <HeartPulse className="size-4.5" aria-hidden />
           </span>
-          <span className="text-sm font-semibold tracking-[-0.01em]">Triage Support Platform</span>
+          <span className="text-sm font-semibold tracking-[-0.01em]">Novum Triage</span>
         </div>
 
         <div className="relative px-10">
