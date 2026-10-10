@@ -1,5 +1,6 @@
 import { MistralUnavailableError, isMistralConfigured, mistralInternals } from './mistralService';
 import { isGroqConfigured, runGroqVisionOcr, GroqUnavailableError } from './groqService';
+import { isGeminiConfigured, runGeminiDocumentOcr } from './geminiService';
 
 /**
  * OCR SERVICE (Groq Qwen3.8-27B Vision / Mistral document understanding)
@@ -74,7 +75,26 @@ export async function runOcr(
     }
   }
 
-  // 2. For image documents (JPEG, PNG, WebP), run Groq Qwen3.8-27b Vision OCR
+  // 2. Multimodal Document OCR using Google Gemini (supports both PDFs and images)
+  if (isGeminiConfigured()) {
+    try {
+      const geminiOutcome = await runGeminiDocumentOcr(buffer, mimeType, options);
+      if (geminiOutcome && geminiOutcome.text.trim().length > 0) {
+        return {
+          status: 'SUCCESS',
+          model: geminiOutcome.model,
+          pages: [{ index: 0, markdown: geminiOutcome.text }],
+          text: geminiOutcome.text,
+          pageCount: 1,
+          pagesProcessed: 1,
+        };
+      }
+    } catch (geminiErr) {
+      console.warn('[ocrService] Gemini document OCR failed, trying fallback:', geminiErr);
+    }
+  }
+
+  // 3. For image documents (JPEG, PNG, WebP), run Groq Qwen3.8-27b Vision OCR
   if (isGroqConfigured() && mimeType.startsWith('image/')) {
     try {
       const outcome = await runGroqVisionOcr(buffer, mimeType, options);

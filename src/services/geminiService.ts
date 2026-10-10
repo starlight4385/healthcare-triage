@@ -159,3 +159,58 @@ Return ONLY JSON in this format:
     return null;
   }
 }
+
+export interface GeminiOcrResult {
+  text: string;
+  model: string;
+}
+
+/**
+ * Extract verbatim text and tables from documents (PDFs and images) using Gemini Multimodal OCR.
+ */
+export async function runGeminiDocumentOcr(
+  buffer: Buffer,
+  mimeType: string,
+  options: { signal?: AbortSignal } = {},
+): Promise<GeminiOcrResult | null> {
+  if (!isGeminiConfigured()) {
+    return null;
+  }
+
+  const ai = new GoogleGenAI({ apiKey: CONFIG.apiKey });
+  const modelName = CONFIG.model || 'gemini-3.8-flash';
+  const base64Data = buffer.toString('base64');
+  const prompt =
+    'Extract all text verbatim from this document as clean markdown. Preserve all test names, laboratory values, units, and reference intervals in tables. Do not omit any numbers or text. Do not provide diagnosis or treatment advice.';
+
+  try {
+    const generatePromise = ai.models.generateContent({
+      model: modelName,
+      contents: [
+        {
+          inlineData: {
+            mimeType,
+            data: base64Data,
+          },
+        },
+        prompt,
+      ],
+    });
+
+    const timeoutPromise = new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('Gemini OCR timed out')), 25000),
+    );
+
+    const response = await Promise.race([generatePromise, timeoutPromise]);
+    const text = response.text?.trim() ?? '';
+    if (!text) return null;
+
+    return {
+      text,
+      model: modelName,
+    };
+  } catch (error) {
+    console.error('[geminiService] Document OCR failed:', error);
+    return null;
+  }
+}
