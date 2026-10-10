@@ -44,8 +44,38 @@ export async function runOcr(
   mimeType: string,
   options: { signal?: AbortSignal } = {},
 ): Promise<OcrOutcome> {
-  // If Groq is configured, run Qwen3.8-27b Vision OCR
-  if (isGroqConfigured()) {
+  // 1. For PDF documents, extract text directly using high-performance pdf-parse
+  if (mimeType === 'application/pdf') {
+    try {
+      const { PDFParse } = await import('pdf-parse');
+      const parser: any = new PDFParse(new Uint8Array(buffer));
+      await parser.load();
+      const extracted = await parser.getText();
+      await parser.destroy();
+
+      const text = extracted.text?.trim() ?? '';
+      if (text.length > 0) {
+        const pages = (extracted.pages ?? []).map((p: { text?: string }, idx: number) => ({
+          index: idx,
+          markdown: p.text || '',
+        }));
+
+        return {
+          status: 'SUCCESS',
+          model: 'pdf-parser',
+          pages: pages.length > 0 ? pages : [{ index: 0, markdown: text }],
+          text,
+          pageCount: extracted.total ?? 1,
+          pagesProcessed: extracted.total ?? 1,
+        };
+      }
+    } catch (pdfErr) {
+      console.warn('[ocrService] Local PDF extraction failed or empty, trying fallback:', pdfErr);
+    }
+  }
+
+  // 2. For image documents (JPEG, PNG, WebP), run Groq Qwen3.8-27b Vision OCR
+  if (isGroqConfigured() && mimeType.startsWith('image/')) {
     try {
       const outcome = await runGroqVisionOcr(buffer, mimeType, options);
       if (!outcome.text.trim()) {

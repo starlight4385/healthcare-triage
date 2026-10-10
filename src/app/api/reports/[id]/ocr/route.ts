@@ -112,7 +112,17 @@ export const POST = withApi(
       });
     }
 
-    const buffer = await readStoredFile(report.fileName);
+    let buffer: Buffer;
+    try {
+      buffer = await readStoredFile(report.fileName);
+    } catch {
+      return failure(
+        404,
+        ERROR_CODES.NOT_FOUND,
+        'The document file could not be accessed. Please re-upload the document.',
+      );
+    }
+
     const outcome = await runOcr(buffer, report.mimeType);
     const now = new Date();
 
@@ -135,7 +145,7 @@ export const POST = withApi(
         entityId: report.id,
         summary: `Report OCR could not run — manual review continues for "${report.originalName}"`,
         newValue: { ocrStatus: OCR_STATUS.UNAVAILABLE },
-        metadata: { errorCode: outcome.errorCode ?? null, provider: 'MISTRAL_OCR' },
+        metadata: { errorCode: outcome.errorCode ?? null, provider: outcome.model ?? 'OCR' },
         ipAddress: getClientIp(request),
         userAgent: getUserAgent(request),
       });
@@ -145,7 +155,7 @@ export const POST = withApi(
 
     const isSuccess = outcome.status === 'SUCCESS';
     const ocrData = {
-      engine: 'MISTRAL_OCR',
+      engine: outcome.model ?? 'OCR_ENGINE',
       model: outcome.model ?? null,
       // Stored verbatim. Never trimmed, re-worded or "cleaned up".
       rawText: outcome.text,

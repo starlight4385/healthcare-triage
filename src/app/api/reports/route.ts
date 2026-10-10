@@ -109,7 +109,7 @@ export const POST = withApi(async (request: Request) => {
       mimeType: stored.mimeType,
       sizeBytes: stored.sizeBytes,
       sha256: stored.sha256,
-      storagePath: stored.fileName,
+      storagePath: stored.base64Data || stored.fileName,
       uploadedById: user.id,
       uploadedRole: user.roleKey,
       label: meta.label ?? null,

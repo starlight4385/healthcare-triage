@@ -107,6 +107,7 @@ export interface StoredFile {
   mimeType: string;
   sizeBytes: number;
   sha256: string;
+  base64Data?: string;
 }
 
 /**
@@ -186,11 +187,14 @@ export async function storeUpload(file: File): Promise<StoredFile> {
   await mkdir(getUploadDir(), { recursive: true });
   await writeFile(safeStoredPath(fileName), buffer);
 
+  const base64Data = `data:${sniffed};base64,${buffer.toString('base64')}`;
+
   return {
     fileName,
     mimeType: sniffed,
     sizeBytes: buffer.length,
     sha256: createHash('sha256').update(buffer).digest('hex'),
+    base64Data,
   };
 }
 
@@ -199,18 +203,44 @@ export async function readStoredFile(fileName: string): Promise<Buffer> {
   const resolved = safeStoredPath(fileName);
   try {
     const info = await stat(resolved);
-    if (!info.isFile()) {
-      throw new ApiError(403, ERROR_CODES.FORBIDDEN, 'That file is not accessible.');
+    if (info.isFile()) {
+      return await readFile(resolved);
     }
-  } catch (error) {
-    if (error instanceof ApiError) throw error;
-    throw new ApiError(
-      404,
-      ERROR_CODES.NOT_FOUND,
-      'The stored file could not be found. It may have been removed by the retention policy.',
-    );
+  } catch {
+    // If not present on local disk (e.g. serverless cold start on Vercel),
+    // fallback to restoring from the database storagePath
   }
-  return readFile(resolved);
+
+  try {
+    const { prisma } = await import('./prisma');
+    const report = await prisma.uploadedReport.findUnique({
+      where: { fileName },
+      select: { storagePath: true },
+    });
+
+    if (report?.storagePath && report.storagePath.startsWith('data:')) {
+      const commaIndex = report.storagePath.indexOf(',');
+      const base64 = report.storagePath.slice(commaIndex + 1);
+      const buffer = Buffer.from(base64, 'base64');
+
+      // Best effort cache write to disk
+      try {
+        await mkdir(path.dirname(resolved), { recursive: true });
+        await writeFile(resolved, buffer);
+      } catch {
+        // Disk write cache is non-blocking
+      }
+      return buffer;
+    }
+  } catch (dbErr) {
+    console.warn('[readStoredFile] Database fallback failed:', dbErr);
+  }
+
+  throw new ApiError(
+    404,
+    ERROR_CODES.NOT_FOUND,
+    'The stored file could not be found. It may have been removed by the retention policy.',
+  );
 }
 
 export interface AudioValidation {
