@@ -35,6 +35,9 @@ import { ApiError, ERROR_CODES } from './api';
  */
 
 export function getUploadDir(): string {
+  if (process.env.VERCEL) {
+    return '/tmp/uploads';
+  }
   const configured = process.env.UPLOAD_DIR?.trim() || './uploads';
   return path.isAbsolute(configured) ? configured : path.join(process.cwd(), configured);
 }

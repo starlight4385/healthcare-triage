@@ -48,7 +48,8 @@ export default async function NewCasePage() {
   }
 
   const canReadAll = user.capabilities.includes('case:read:all');
-  const facilities = canReadAll
+  const mayChooseFacility = canReadAll || !user.facilityId;
+  const facilities = mayChooseFacility
     ? ((await prisma.facility.findMany({
         where: { isActive: true },
         select: { id: true, name: true, type: true, district: true },
@@ -68,7 +69,7 @@ export default async function NewCasePage() {
         defaultFacilityId={user.facilityId}
         defaultFacilityName={user.facilityName}
         facilities={facilities}
-        mayChooseFacility={canReadAll}
+        mayChooseFacility={mayChooseFacility}
         defaultLanguage={user.preferredLanguage}
       />
     </div>

@@ -240,7 +240,7 @@ export function NewCaseForm({
           age: age.trim() === '' ? null : Number(age),
           ageUnit,
           gender: gender || null,
-          phone: phone.trim() || null,
+          phone: phone.trim(),
           guardianName: guardianName.trim() || null,
           relationship: relationship === 'GUARDIAN' ? 'Guardian' : null,
           village: village.trim() || null,

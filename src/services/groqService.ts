@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { z } from 'zod';
+import { AiUnavailableError } from './aiErrors';
 import {
   assertNonDiagnostic,
   scriptMatches,
@@ -62,19 +63,10 @@ export function getGroqStatus(): {
   };
 }
 
-export class GroqUnavailableError extends Error {
-  readonly code: string;
-  readonly status?: number;
-
+export class GroqUnavailableError extends AiUnavailableError {
   constructor(code: string, message: string, status?: number) {
-    super(message);
+    super(code, message, status);
     this.name = 'GroqUnavailableError';
-    this.code = code;
-    this.status = status;
-  }
-
-  get userMessage(): string {
-    return 'AI processing is temporarily unavailable. Please continue with manual review.';
   }
 }
 

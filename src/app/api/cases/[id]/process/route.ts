@@ -7,6 +7,8 @@ import { requireCapability, type AuthUser } from '@/lib/auth';
 import { applyTransition } from '@/lib/caseFlow';
 import { auditAiUnavailable, recordAudit, type AuditActor } from '@/lib/audit';
 import { runOcr, type OcrOutcome } from '@/services/ocrService';
+import { AiUnavailableError } from '@/services/aiErrors';
+import { GroqUnavailableError } from '@/services/groqService';
 import {
   MistralUnavailableError,
   extractStructuredCase,
@@ -945,34 +947,51 @@ export const POST = withApi(
       // to skip the deterministic safety layer entirely, stranding the case
       // between states with NO classification, flags or assessment — so the
       // same fallback the not-configured branch runs fires here too, once.
-      if (error instanceof MistralUnavailableError) {
-        await auditAiUnavailable(id, actor, { capability: 'ai:process', code: error.code });
-        if (!deterministicRan) {
-          try {
-            await runDeterministicClassification({
-              caseId: id,
-              actor: user,
-              startedState,
-              previousCategory: caseRecord.triageCategory,
-              chiefComplaint: caseRecord.chiefComplaint,
-              patientNarrative: caseRecord.patientNarrative,
-              structuredNote: caseRecord.structuredNote,
-              gender: caseRecord.patient.gender,
-              ageYears,
-              ageMonths,
-              reportTexts,
-              // No usable AI output: none is invented for the rules.
-              aiSymptomTexts: [],
-              aiSuggestedCategory: null,
-              ipAddress,
-              userAgent,
-            });
-          } catch {
-            // The fallback must not mask the required AI-unavailable response;
-            // a reviewer can still classify the case manually.
-          }
+      const isAiError =
+        error instanceof AiUnavailableError ||
+        error instanceof MistralUnavailableError ||
+        error instanceof GroqUnavailableError ||
+        (error as any)?.name === 'GroqUnavailableError' ||
+        (error as any)?.name === 'MistralUnavailableError' ||
+        (error as any)?.name === 'AiUnavailableError';
+
+      const errorCode = (error as any)?.code ?? 'AI_UNAVAILABLE';
+      await auditAiUnavailable(id, actor, { capability: 'ai:process', code: errorCode });
+
+      if (!deterministicRan) {
+        try {
+          await runDeterministicClassification({
+            caseId: id,
+            actor: user,
+            startedState,
+            previousCategory: caseRecord.triageCategory,
+            chiefComplaint: caseRecord.chiefComplaint,
+            patientNarrative: caseRecord.patientNarrative,
+            structuredNote: caseRecord.structuredNote,
+            gender: caseRecord.patient.gender,
+            ageYears,
+            ageMonths,
+            reportTexts,
+            // No usable AI output: none is invented for the rules.
+            aiSymptomTexts: [],
+            aiSuggestedCategory: null,
+            ipAddress,
+            userAgent,
+          });
+        } catch {
+          // The fallback must not mask the required AI-unavailable response;
+          // a reviewer can still classify the case manually.
         }
       }
+
+      if (!isAiError) {
+        console.error('[process] unexpected error during AI processing, degrading cleanly to 503:', error);
+        throw new MistralUnavailableError(
+          'UPSTREAM_ERROR',
+          'AI processing is temporarily unavailable. Please continue with manual review.',
+        );
+      }
+
       throw error;
     }
   },

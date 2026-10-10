@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AiUnavailableError } from './aiErrors';
 import {
   isGroqConfigured,
   extractStructuredCase as extractStructuredCaseGroq,
@@ -81,23 +82,13 @@ export type MistralErrorCode =
   | 'INVALID_RESPONSE'
   | 'SAFETY_BLOCKED';
 
-export class MistralUnavailableError extends Error {
+export class MistralUnavailableError extends AiUnavailableError {
   readonly code: MistralErrorCode;
-  readonly status?: number;
 
   constructor(code: MistralErrorCode, message: string, status?: number) {
-    super(message);
+    super(code, message, status);
     this.name = 'MistralUnavailableError';
     this.code = code;
-    this.status = status;
-  }
-
-  /**
-   * The exact user-facing copy required by the spec. Never invents content to
-   * fill the gap — it tells the human to carry on manually.
-   */
-  get userMessage(): string {
-    return 'AI processing is temporarily unavailable. Please continue with manual review.';
   }
 }
 

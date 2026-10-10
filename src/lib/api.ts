@@ -2,7 +2,9 @@ import 'server-only';
 import { NextResponse } from 'next/server';
 import { ZodError, type ZodType } from 'zod';
 import { AuthenticationError, AuthorizationError } from './auth';
+import { AiUnavailableError } from '@/services/aiErrors';
 import { MistralUnavailableError } from '@/services/mistralService';
+import { GroqUnavailableError } from '@/services/groqService';
 
 /**
  * API RESPONSE AND ERROR HANDLING
@@ -125,11 +127,22 @@ export function withApi<Args extends unknown[]>(
     } catch (error) {
       if (error instanceof ZodError) return zodToResponse(error);
 
-      if (error instanceof MistralUnavailableError) {
+      if (
+        error instanceof AiUnavailableError ||
+        error instanceof MistralUnavailableError ||
+        error instanceof GroqUnavailableError ||
+        (error as any)?.name === 'GroqUnavailableError' ||
+        (error as any)?.name === 'MistralUnavailableError' ||
+        (error as any)?.name === 'AiUnavailableError'
+      ) {
         // 503 tells the client "try manual review", which is exactly the
         // required behaviour — no fabricated output.
-        return failure(503, ERROR_CODES.AI_UNAVAILABLE, error.userMessage, {
-          details: { providerCode: error.code },
+        const userMsg =
+          (error as any)?.userMessage ??
+          'AI processing is temporarily unavailable. Please continue with manual review.';
+        const code = (error as any)?.code ?? 'AI_UNAVAILABLE';
+        return failure(503, ERROR_CODES.AI_UNAVAILABLE, userMsg, {
+          details: { providerCode: code },
         });
       }
 

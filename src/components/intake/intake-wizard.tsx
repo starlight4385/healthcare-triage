@@ -632,7 +632,7 @@ export function IntakeWizard({ signedInName }: { signedInName: string | null }) 
     };
     if (ageIsKnown) patient.age = numericAge;
     if (gender) patient.gender = gender;
-    if (phone.trim()) patient.phone = phone.trim();
+    patient.phone = phone.trim();
     if (guardianName.trim()) patient.guardianName = guardianName.trim();
     if (guardianRelationship.trim()) patient.relationship = guardianRelationship.trim();
     if (village.trim()) patient.village = village.trim();
