@@ -161,9 +161,9 @@ export const PATCH = withApi(
       body.triageCategory !== undefined && body.triageCategory !== caseRecord.triageCategory;
     const priorityChanged = body.priority !== undefined && body.priority !== caseRecord.priority;
 
-    if ((triageChanged || priorityChanged) && !mayChangeTriage) {
+    if ((triageChanged || priorityChanged) && (!mayChangeTriage || user.roleKey === 'HEALTH_WORKER')) {
       throw new AuthorizationError(
-        'Your role does not permit changing the triage category or priority.',
+        'Health workers are not permitted to change the triage category or priority.',
         'case:change-triage',
       );
     }

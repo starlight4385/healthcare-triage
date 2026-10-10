@@ -119,7 +119,6 @@ const HW: Capability[] = [
   'case:screening',
   'case:submit-to-nurse',
   'case:submit-to-doctor',
-  'case:change-triage',
   'case:request-info',
   'case:escalate',
   'case:acknowledge-flag',

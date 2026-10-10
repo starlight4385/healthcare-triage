@@ -141,9 +141,14 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
   if (!user || !user.isActive) return null;
 
   const stored = parseJsonArray<string>(user.role?.permissionsJson);
-  const capabilities = (
+  let capabilities = (
     stored.length > 0 ? stored : DEFAULT_ROLE_CAPABILITIES[user.roleKey as RoleKey] ?? []
   ) as Capability[];
+
+  // Health workers are never permitted to change the triage category
+  if (user.roleKey === 'HEALTH_WORKER') {
+    capabilities = capabilities.filter((c) => c !== 'case:change-triage');
+  }
 
   return {
     id: user.id,

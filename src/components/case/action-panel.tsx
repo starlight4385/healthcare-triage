@@ -153,7 +153,8 @@ export function ActionPanel({
   const [requestInfoOpen, setRequestInfoOpen] = React.useState(false);
 
   const mayRequestInfo = viewer.capabilities.includes('case:request-info');
-  const mayChangeTriage = viewer.capabilities.includes('case:change-triage');
+  const mayChangeTriage =
+    viewer.roleKey !== 'HEALTH_WORKER' && viewer.capabilities.includes('case:change-triage');
   const mayAssign = viewer.capabilities.includes('case:assign');
 
   const latestRuleEngine = caseRecord.assessments.find(
