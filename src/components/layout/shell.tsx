@@ -52,8 +52,6 @@ const DEMO_ROLES: { role: RoleKey }[] = [
   { role: ROLES.HEALTH_WORKER },
   { role: ROLES.NURSE },
   { role: ROLES.DOCTOR },
-  { role: ROLES.MEDICAL_OFFICER },
-  { role: ROLES.SYSTEM_ADMIN },
 ];
 
 /**

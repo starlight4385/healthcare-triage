@@ -64,20 +64,22 @@ export const POST = withApi(async (request: Request) => {
     facilityId: user.facilityId,
   });
 
-  await prisma.user.update({
-    where: { id: user.id },
-    data: { lastLoginAt: new Date() },
-  });
-
-  await recordAudit({
-    actor: { id: user.id, name: user.fullName, role: user.roleKey },
-    action: AUDIT_ACTIONS.LOGIN,
-    entityType: 'User',
-    entityId: user.id,
-    summary: `${user.fullName} signed in`,
-    ipAddress,
-    userAgent,
-  });
+  // Parallelize database write operations for fast response
+  await Promise.all([
+    prisma.user.update({
+      where: { id: user.id },
+      data: { lastLoginAt: new Date() },
+    }),
+    recordAudit({
+      actor: { id: user.id, name: user.fullName, role: user.roleKey },
+      action: AUDIT_ACTIONS.LOGIN,
+      entityType: 'User',
+      entityId: user.id,
+      summary: `${user.fullName} signed in`,
+      ipAddress,
+      userAgent,
+    }),
+  ]);
 
   return ok({
     user: {

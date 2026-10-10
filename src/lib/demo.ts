@@ -69,34 +69,6 @@ export const DEMO_ACCOUNTS: DemoAccountSeed[] = [
     registrationNo: 'OMC-2014-22907',
     phone: '+91 90000 10003',
   },
-  {
-    email: 'mo.sahu@demo.triage',
-    fullName: 'Dr. Rakesh Sahu',
-    roleKey: 'MEDICAL_OFFICER',
-    designation: 'District Medical Officer',
-    facilityCode: 'DH-KHORDHA',
-    preferredLanguage: 'en',
-    registrationNo: 'OMC-2009-11042',
-    phone: '+91 90000 10004',
-  },
-  {
-    email: 'admin@demo.triage',
-    fullName: 'Priya Nair',
-    roleKey: 'SYSTEM_ADMIN',
-    designation: 'Health Informatics Administrator',
-    facilityCode: 'DH-KHORDHA',
-    preferredLanguage: 'en',
-    phone: '+91 90000 10005',
-  },
-  {
-    email: 'worker.ravi@demo.triage',
-    fullName: 'Ravi Kumar',
-    roleKey: 'HEALTH_WORKER',
-    designation: 'Health Worker, Industrial Unit',
-    facilityCode: 'IHU-KALINGA',
-    preferredLanguage: 'hi',
-    phone: '+91 90000 10006',
-  },
 ];
 
 /** Roles offered by the demo switcher, in the order the demo walks through them. */
@@ -104,8 +76,6 @@ export const DEMO_SWITCH_ROLES = [
   'HEALTH_WORKER',
   'NURSE',
   'DOCTOR',
-  'MEDICAL_OFFICER',
-  'SYSTEM_ADMIN',
 ] as const;
 
 /**

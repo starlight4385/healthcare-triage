@@ -15,7 +15,8 @@ const schema = z.object({
     'DOCTOR',
     'MEDICAL_OFFICER',
     'SYSTEM_ADMIN',
-  ]),
+  ]).optional(),
+  email: z.string().email().optional(),
 });
 
 /**
@@ -42,12 +43,16 @@ export const POST = withApi(async (request: Request) => {
 
   const body = await request.json().catch(() => null);
   const parsed = schema.safeParse(body);
-  if (!parsed.success) {
-    return failure(422, 'VALIDATION_FAILED', 'Select a valid demo role.');
+  if (!parsed.success || (!parsed.data.role && !parsed.data.email)) {
+    return failure(422, 'VALIDATION_FAILED', 'Select a valid demo account or role.');
   }
 
   const user = await prisma.user.findFirst({
-    where: { roleKey: parsed.data.role, isDemoUser: true, isActive: true },
+    where: {
+      ...(parsed.data.email ? { email: parsed.data.email } : { roleKey: parsed.data.role }),
+      isDemoUser: true,
+      isActive: true,
+    },
     orderBy: { createdAt: 'asc' },
     include: { facility: { select: { name: true } } },
   });
@@ -68,20 +73,22 @@ export const POST = withApi(async (request: Request) => {
     facilityId: user.facilityId,
   });
 
-  await prisma.user.update({
-    where: { id: user.id },
-    data: { lastLoginAt: new Date() },
-  });
-
-  await recordAudit({
-    actor: { id: user.id, name: user.fullName, role: user.roleKey },
-    action: AUDIT_ACTIONS.DEMO_ROLE_SWITCHED,
-    entityType: 'User',
-    entityId: user.id,
-    summary: `Demo sign-in as ${user.roleKey.replace(/_/g, ' ').toLowerCase()}`,
-    ipAddress: getClientIp(request),
-    userAgent: getUserAgent(request),
-  });
+  // Parallelize database write operations for fast response
+  await Promise.all([
+    prisma.user.update({
+      where: { id: user.id },
+      data: { lastLoginAt: new Date() },
+    }),
+    recordAudit({
+      actor: { id: user.id, name: user.fullName, role: user.roleKey },
+      action: AUDIT_ACTIONS.DEMO_ROLE_SWITCHED,
+      entityType: 'User',
+      entityId: user.id,
+      summary: `Demo sign-in as ${user.roleKey.replace(/_/g, ' ').toLowerCase()}`,
+      ipAddress: getClientIp(request),
+      userAgent: getUserAgent(request),
+    }),
+  ]);
 
   return ok({
     user: {

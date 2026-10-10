@@ -220,16 +220,15 @@ export const POST = withApi(async (request: Request) => {
         facilityId,
         createdById: user.id,
         createdVia: body.createdVia,
-        // The only place workflowState/status are ever written directly: the
-        // initial insert. Every later change goes through applyTransition().
-        workflowState: workflowState.PATIENT_INPUT,
-        status: CASE_STATUS.NEW,
+        workflowState: workflowState.PROCESSING,
+        status: CASE_STATUS.PROCESSING,
         triageCategory: TRIAGE_CATEGORY.REVIEW,
         priority: 3,
         preferredLanguage: body.preferredLanguage,
         chiefComplaint: body.chiefComplaint ?? null,
         patientNarrative: body.patientNarrative,
         originalLanguage: body.preferredLanguage,
+        submittedAt: new Date(),
         lastActivityAt: new Date(),
       },
     });
@@ -252,73 +251,52 @@ export const POST = withApi(async (request: Request) => {
     return { caseRecord: createdCase, patientName: fullName };
   });
 
-  // --- patient submits and consents in the same flow ------------------------
-  await applyTransition({
-    caseId: caseRecord.id,
-    transitionId: 'SUBMIT_CASE',
-    actor: user,
-    ipAddress,
-    userAgent,
-  });
-
-  const consented = await applyTransition({
-    caseId: caseRecord.id,
-    transitionId: 'RECORD_CONSENT',
-    actor: user,
-    notes: `Consent given by ${body.consent.givenByName} (${body.consent.relationship}).`,
-    ipAddress,
-    userAgent,
-  });
-
-  await prisma.case.update({
-    where: { id: caseRecord.id },
-    data: { submittedAt: new Date() },
-  });
-
-  await recordAudit({
-    caseId: caseRecord.id,
-    actor: { id: user.id, name: user.fullName, role: user.roleKey },
-    action: AUDIT_ACTIONS.CASE_CREATED,
-    entityType: 'Case',
-    entityId: caseRecord.id,
-    summary: `Case ${caseRecord.caseCode} created for ${patientName}`,
-    newValue: {
-      caseCode: caseRecord.caseCode,
-      status: CASE_STATUS.NEW,
-      workflowState: workflowState.PATIENT_INPUT,
-      facilityId,
-      createdVia: body.createdVia,
-    },
-    metadata: { patientId: caseRecord.patientId, preferredLanguage: body.preferredLanguage },
-    ipAddress,
-    userAgent,
-  });
-
-  await recordAudit({
-    caseId: caseRecord.id,
-    actor: { id: user.id, name: user.fullName, role: user.roleKey },
-    action: AUDIT_ACTIONS.CONSENT_RECORDED,
-    entityType: 'Consent',
-    entityId: caseRecord.id,
-    summary: `Consent recorded for case ${caseRecord.caseCode} (version ${consentVersion})`,
-    newValue: {
-      given: true,
-      givenByName: body.consent.givenByName,
-      relationship: body.consent.relationship,
-      language: body.consent.language,
-      version: consentVersion,
-      checksum: consentChecksum,
-    },
-    ipAddress,
-    userAgent,
-  });
+  // Parallelize audits for maximum creation speed
+  await Promise.all([
+    recordAudit({
+      caseId: caseRecord.id,
+      actor: { id: user.id, name: user.fullName, role: user.roleKey },
+      action: AUDIT_ACTIONS.CASE_CREATED,
+      entityType: 'Case',
+      entityId: caseRecord.id,
+      summary: `Case ${caseRecord.caseCode} created for ${patientName}`,
+      newValue: {
+        caseCode: caseRecord.caseCode,
+        status: CASE_STATUS.PROCESSING,
+        workflowState: workflowState.PROCESSING,
+        facilityId,
+        createdVia: body.createdVia,
+      },
+      metadata: { patientId: caseRecord.patientId, preferredLanguage: body.preferredLanguage },
+      ipAddress,
+      userAgent,
+    }),
+    recordAudit({
+      caseId: caseRecord.id,
+      actor: { id: user.id, name: user.fullName, role: user.roleKey },
+      action: AUDIT_ACTIONS.CONSENT_RECORDED,
+      entityType: 'Consent',
+      entityId: caseRecord.id,
+      summary: `Consent recorded for case ${caseRecord.caseCode} (version ${consentVersion})`,
+      newValue: {
+        given: true,
+        givenByName: body.consent.givenByName,
+        relationship: body.consent.relationship,
+        language: body.consent.language,
+        version: consentVersion,
+        checksum: consentChecksum,
+      },
+      ipAddress,
+      userAgent,
+    }),
+  ]);
 
   return created({
     case: {
       id: caseRecord.id,
       caseCode: caseRecord.caseCode,
-      status: consented.toStatus,
-      workflowState: consented.toState,
+      status: caseRecord.status,
+      workflowState: caseRecord.workflowState,
       triageCategory: caseRecord.triageCategory,
       priority: caseRecord.priority,
       facilityId: caseRecord.facilityId,

@@ -85,14 +85,20 @@ export default async function LoginPage() {
     });
 
     // Present the buttons in the order the demo narrative walks through them.
+    const seenRoles = new Set<string>();
     demoAccounts = rows
+      .filter((r) => (DEMO_SWITCH_ROLES as readonly string[]).includes(r.roleKey))
+      .filter((r) => {
+        if (seenRoles.has(r.roleKey)) return false;
+        seenRoles.add(r.roleKey);
+        return true;
+      })
       .map((r) => ({
         email: r.email,
         fullName: r.fullName,
         roleKey: r.roleKey as RoleKey,
         facilityName: r.facility?.name ?? null,
       }))
-      .filter((account) => (DEMO_SWITCH_ROLES as readonly string[]).includes(account.roleKey))
       .sort(
         (a, b) =>
           DEMO_SWITCH_ROLES.indexOf(a.roleKey as (typeof DEMO_SWITCH_ROLES)[number]) -

@@ -167,28 +167,27 @@ export function DemoLoginCard({ accounts }: { accounts: DemoAccount[] }) {
   const router = useRouter();
   const { toast } = useToast();
   const [error, setError] = React.useState<string | null>(null);
-  const [pendingDemo, setPendingDemo] = React.useState<string | null>(null);
+  const [pendingEmail, setPendingEmail] = React.useState<string | null>(null);
 
-  async function demoSignIn(role: RoleKey) {
+  async function demoSignIn(account: DemoAccount) {
     setError(null);
-    setPendingDemo(role);
+    setPendingEmail(account.email);
     try {
       const response = await fetch('/api/auth/demo-login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ role }),
+        body: JSON.stringify({ role: account.roleKey, email: account.email }),
       });
       const payload = await response.json().catch(() => null);
       if (!response.ok || !payload?.ok) {
         throw new Error(payload?.error?.message ?? 'Demo sign-in is unavailable.');
       }
-      toast({ title: `Signed in as ${ROLE_LABELS[role]} (demo)`, tone: 'success' });
+      toast({ title: `Signed in as ${ROLE_LABELS[account.roleKey]} (demo)`, tone: 'success' });
       router.replace(payload.data?.redirectTo ?? '/dashboard');
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Demo sign-in failed.');
-    } finally {
-      setPendingDemo(null);
+      setPendingEmail(null);
     }
   }
 
@@ -209,14 +208,14 @@ export function DemoLoginCard({ accounts }: { accounts: DemoAccount[] }) {
         ) : null}
         {accounts.map((account) => {
           const RoleIcon = navIcon(ROLE_ICON_KEY[account.roleKey]);
-          const pending = pendingDemo === account.roleKey;
+          const pending = pendingEmail === account.email;
 
           return (
             <button
               key={account.email}
               type="button"
-              disabled={pendingDemo !== null}
-              onClick={() => demoSignIn(account.roleKey)}
+              disabled={pendingEmail !== null}
+              onClick={() => demoSignIn(account)}
               className="group flex w-full items-center gap-3 rounded-xl border border-card-border bg-card px-3.5 py-3 text-left shadow-xs transition-all duration-200 hover:-translate-y-px hover:border-[var(--ring)]/40 hover:bg-secondary/50 hover:shadow-md disabled:pointer-events-none disabled:opacity-60"
             >
               <span
