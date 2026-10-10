@@ -4,7 +4,11 @@ import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { canAccessCase, requireCapability, type AuthUser } from '@/lib/auth';
 import { auditAiUnavailable, auditUnauthorizedAccess, recordAudit } from '@/lib/audit';
-import { MistralUnavailableError, translateText } from '@/services/mistralService';
+import {
+  AiUnavailableError,
+  MistralUnavailableError,
+  translateText,
+} from '@/services/mistralService';
 import { languageSchema } from '@/lib/validation';
 import { AUDIT_ACTIONS, LANGUAGE_CODES } from '@/lib/constants';
 import {
@@ -149,8 +153,8 @@ export const POST = withApi(
         notes: result.data.notes ?? null,
       });
     } catch (error) {
-      if (error instanceof MistralUnavailableError) {
-        await auditAiUnavailable(id, actor, { capability: 'ai:process', code: error.code });
+      if (error instanceof AiUnavailableError || error instanceof MistralUnavailableError) {
+        await auditAiUnavailable(id, actor, { capability: 'ai:process', code: (error as any).code });
       }
       throw error;
     }

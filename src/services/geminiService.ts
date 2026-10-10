@@ -109,7 +109,7 @@ Return ONLY JSON in this format:
 }`;
 
   try {
-    const response = await ai.models.generateContent({
+    const generatePromise = ai.models.generateContent({
       model: CONFIG.model,
       contents: promptContent,
       config: {
@@ -118,6 +118,12 @@ Return ONLY JSON in this format:
         temperature: 0.1,
       },
     });
+
+    const timeoutPromise = new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('Gemini call timed out')), 6000),
+    );
+
+    const response = await Promise.race([generatePromise, timeoutPromise]);
 
     const text = response.text?.trim();
     if (!text) return null;

@@ -8,7 +8,7 @@ import { applyTransition } from '@/lib/caseFlow';
 import { auditAiUnavailable, recordAudit, type AuditActor } from '@/lib/audit';
 import { runOcr, type OcrOutcome } from '@/services/ocrService';
 import { AiUnavailableError } from '@/services/aiErrors';
-import { GroqUnavailableError } from '@/services/groqService';
+import { GroqUnavailableError, isGroqConfigured } from '@/services/groqService';
 import {
   MistralUnavailableError,
   extractStructuredCase,
@@ -562,17 +562,20 @@ export const POST = withApi(
       })),
     };
 
+    // Start Gemini triage color suggestion concurrently with primary extraction
+    const geminiColorPromise = isGeminiConfigured()
+      ? suggestTriageColor(caseInput).catch((err) => {
+          console.warn('[process] Gemini triage color suggestion error:', err);
+          return null;
+        })
+      : Promise.resolve(null);
+
     // Tracks whether step (j)–(m) already ran in THIS request, so the failure
     // path below never classifies the case twice.
     let deterministicRan = false;
     try {
       // (d) ONE primary extraction call returns the whole structured payload —
-      //     symptoms, timeline, gaps, questions, signals and summary — with the
-      //     follow-up questions written in the patient's language. The earlier
-      //     four-parallel-calls design gave a small model four chances to
-      //     misfire per run and failed the whole pipeline whenever any one of
-      //     them did; a single call with targeted top-ups below is both faster
-      //     and dramatically more reliable.
+      //     symptoms, timeline, gaps, questions, signals and summary.
       let extraction;
       if (localConfigured) {
         try {
@@ -591,36 +594,37 @@ export const POST = withApi(
       let data = extraction.data;
       const meta = extraction.meta;
 
-      // Targeted top-ups: only when the primary response is thin on a specific
-      // view, and a failed top-up degrades gracefully instead of failing the
-      // run — the primary payload is already useful. Local extraction fills
-      // questions and gaps deterministically, so top-ups only apply to the
-      // cloud path.
-      if (!localConfigured && data.followUpQuestions.filter((q) => q.question.trim()).length === 0) {
-        try {
-          const questionCall = await generateFollowUpQuestions(caseInput, {
-            language: caseRecord.preferredLanguage,
-          });
-          data = { ...data, followUpQuestions: questionCall.data.followUpQuestions };
-        } catch {
-          // Keep the primary result; the reviewer can ask questions manually.
+      // Targeted top-ups: ONLY when Groq is not in use and primary response was thin.
+      // Groq's extractStructuredCase already returns all structured fields (symptoms, questions,
+      // timeline, missing info, urgency signals, summary) in 1-2 seconds in a single prompt.
+      // Calling unconfigured or slow Mistral top-ups would add 15-60s latency.
+      if (!localConfigured && !isGroqConfigured()) {
+        if (data.followUpQuestions.filter((q) => q.question.trim()).length === 0) {
+          try {
+            const questionCall = await generateFollowUpQuestions(caseInput, {
+              language: caseRecord.preferredLanguage,
+            });
+            data = { ...data, followUpQuestions: questionCall.data.followUpQuestions };
+          } catch {
+            // Keep the primary result
+          }
         }
-      }
-      if (!localConfigured && data.missingInformation.filter((m) => m.label.trim()).length === 0) {
-        try {
-          const missingInfoCall = await identifyMissingInformation(caseInput);
-          data = { ...data, missingInformation: missingInfoCall.data.missingInformation };
-        } catch {
-          // Keep the primary result.
+        if (data.missingInformation.filter((m) => m.label.trim()).length === 0) {
+          try {
+            const missingInfoCall = await identifyMissingInformation(caseInput);
+            data = { ...data, missingInformation: missingInfoCall.data.missingInformation };
+          } catch {
+            // Keep the primary result.
+          }
         }
-      }
-      if (!localConfigured && data.timeline.filter((t) => t.label.trim()).length === 0) {
-        try {
-          const { extractTimeline } = await import('@/services/mistralService');
-          const timelineCall = await extractTimeline(caseInput);
-          data = { ...data, timeline: timelineCall.data.timeline };
-        } catch {
-          // Keep the primary result.
+        if (data.timeline.filter((t) => t.label.trim()).length === 0) {
+          try {
+            const { extractTimeline } = await import('@/services/mistralService');
+            const timelineCall = await extractTimeline(caseInput);
+            data = { ...data, timeline: timelineCall.data.timeline };
+          } catch {
+            // Keep the primary result.
+          }
         }
       }
       // Lenient parsing can yield blank-labelled entries; drop them here so
@@ -668,7 +672,7 @@ export const POST = withApi(
       // (e2) Suggest Gemini Triage Color Code
       if (isGeminiConfigured()) {
         try {
-          const geminiColor = await suggestTriageColor(caseInput);
+          const geminiColor = await geminiColorPromise;
           if (geminiColor) {
             await prisma.$transaction([
               prisma.aISummary.updateMany({

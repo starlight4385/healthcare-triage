@@ -43,8 +43,8 @@ const CONFIG = {
   get audioModel(): string {
     return (process.env.GROQ_AUDIO_MODEL ?? 'whisper-large-v3-turbo').trim();
   },
-  requestTimeoutMs: 60_000,
-  maxRetries: 2,
+  requestTimeoutMs: 15_000,
+  maxRetries: 1,
 };
 
 export function isGroqConfigured(): boolean {
@@ -167,6 +167,20 @@ function stripThinking(text: string): string {
   return text.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
 }
 
+function extractJsonString(raw: string): string {
+  let text = stripThinking(raw).trim();
+  // Strip markdown code fences if present: ```json ... ``` or ``` ... ```
+  if (text.startsWith('```')) {
+    text = text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+  }
+  const firstBrace = text.indexOf('{');
+  const lastBrace = text.lastIndexOf('}');
+  if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
+    return text.slice(firstBrace, lastBrace + 1);
+  }
+  return text;
+}
+
 async function chatJson<T>(
   schema: z.ZodType<T>,
   options: {
@@ -174,23 +188,33 @@ async function chatJson<T>(
     user: string | ChatMessage['content'];
     model?: string;
     temperature?: number;
+    maxTokens?: number;
     signal?: AbortSignal;
   },
 ): Promise<{ data: T; model: string; latencyMs: number; tokensUsed?: number }> {
   const started = Date.now();
 
+  let systemContent = options.system;
+  // Groq API requires the word 'json' in messages when response_format is json_object
+  if (!systemContent.toLowerCase().includes('json')) {
+    systemContent = `${systemContent}\n\nReturn the response as a valid JSON object.`;
+  }
+
   const messages: ChatMessage[] = [
-    { role: 'system', content: options.system },
+    { role: 'system', content: systemContent },
     { role: 'user', content: options.user },
   ];
 
-  const body = {
+  const body: Record<string, unknown> = {
     model: options.model ?? CONFIG.chatModel,
     messages,
     temperature: options.temperature ?? 0.15,
     response_format: { type: 'json_object' as const },
     reasoning_format: 'hidden',
   };
+  if (options.maxTokens) {
+    body.max_tokens = options.maxTokens;
+  }
 
   const response = await groqFetch(
     '/chat/completions',
@@ -209,16 +233,23 @@ async function chatJson<T>(
   };
 
   const rawContent = payload.choices?.[0]?.message?.content ?? '';
-  const cleaned = stripThinking(rawContent);
+  const cleaned = extractJsonString(rawContent);
 
   let parsed: unknown;
   try {
     parsed = JSON.parse(cleaned);
   } catch {
-    // Attempt extracting JSON object from markdown if model wrapped it
+    // Attempt extracting JSON object with regex if trailing garbage exists
     const match = cleaned.match(/\{[\s\S]*\}/);
     if (match) {
-      parsed = JSON.parse(match[0]);
+      try {
+        parsed = JSON.parse(match[0]);
+      } catch {
+        throw new GroqUnavailableError(
+          'INVALID_RESPONSE',
+          'Could not parse JSON response from Groq.',
+        );
+      }
     } else {
       throw new GroqUnavailableError(
         'INVALID_RESPONSE',
@@ -360,7 +391,7 @@ Rules:
 - Do NOT repeat questions that have already been asked or answered. Focus on uncovering remaining clinical details (e.g., onset time, worsening triggers, prior conditions).
 - Write questions in language code "${targetLanguage}". Provide English translation in "questionEn" if not English.${avoidBlock}${answersBlock}
 
-Return ONLY: {"followUpQuestions": [{"question": string, "questionEn": string|null, "rationale": string|null, "targetRole": "PATIENT"|"HEALTH_WORKER"}]}`;
+Return ONLY a valid JSON object: {"followUpQuestions": [{"question": string, "questionEn": string|null, "rationale": string|null, "targetRole": "PATIENT"|"HEALTH_WORKER"}]}`;
 
   const user = `NARRATIVE: """${input.narrative ?? 'None'}"""
 SYMPTOMS: ${input.symptoms?.map((s) => s.name).join(', ') || 'None'}`;
@@ -376,7 +407,12 @@ SYMPTOMS: ${input.symptoms?.map((s) => s.name).join(', ') || 'None'}`;
     ),
   });
 
-  const result = await chatJson(questionSchema, { system, user, signal: options.signal });
+  const result = await chatJson(questionSchema, {
+    system,
+    user,
+    maxTokens: 1024,
+    signal: options.signal,
+  });
   const safe = result.data.followUpQuestions.slice(0, 3).map((q) => {
     const checked = safeQuestion(q.question, q.questionEn, targetLanguage);
     return {
@@ -392,19 +428,50 @@ SYMPTOMS: ${input.symptoms?.map((s) => s.name).join(', ') || 'None'}`;
   };
 }
 
+export const INDIAN_LANGUAGE_NAMES: Record<string, string> = {
+  en: 'English',
+  hi: 'Hindi',
+  ta: 'Tamil',
+  te: 'Telugu',
+  bn: 'Bengali',
+  mr: 'Marathi',
+  gu: 'Gujarati',
+  kn: 'Kannada',
+  ml: 'Malayalam',
+  pa: 'Punjabi',
+  ur: 'Urdu',
+  as: 'Assamese',
+  or: 'Odia',
+};
+
 export async function translateText(
   text: string,
   targetLanguage: string,
   options: { sourceLanguage?: string; signal?: AbortSignal } = {},
 ): Promise<AiResult<{ detectedLanguage: string | null; translatedText: string; notes: string | null }>> {
+  const langKey = targetLanguage.toLowerCase().trim();
+  const langName = INDIAN_LANGUAGE_NAMES[langKey] ?? targetLanguage;
+  const sourceLangHint = options.sourceLanguage
+    ? `Source language: ${INDIAN_LANGUAGE_NAMES[options.sourceLanguage.toLowerCase()] ?? options.sourceLanguage}`
+    : 'Source language: unknown (detect it automatically)';
+
   const system = `${SAFETY_PREAMBLE}
 
-TASK: Translate the patient's text faithfully into ${targetLanguage}.
-- Keep lay vocabulary (e.g. "chest discomfort" instead of medicalized jargon).
-- Preserve all numbers, durations, times, and units exactly.
-- Never add advice or diagnosis.
+TASK: Faithfully translate the patient text into ${langName} (${targetLanguage}).
+${sourceLangHint}
 
-Return ONLY: {"detectedLanguage": string|null, "translatedText": string, "notes": string|null}`;
+Translation Guidelines:
+- Keep lay vocabulary (e.g. "chest discomfort" instead of medicalized jargon).
+- Preserve all numbers, durations, times, dates and clinical units exactly.
+- Never add medical advice, diagnosis, medications or treatment plans.
+- If translating into ${langName}, output the text in its natural native script (or standard English if target is en).
+
+Return ONLY a valid JSON object with the following format:
+{
+  "detectedLanguage": "${options.sourceLanguage ?? 'en'}",
+  "translatedText": "Translated narrative in ${langName}",
+  "notes": null
+}`;
 
   const user = `TEXT TO TRANSLATE:
 """
@@ -417,7 +484,13 @@ ${text}
     notes: z.string().nullable().optional().default(null),
   });
 
-  const result = await chatJson(schema, { system, user, signal: options.signal });
+  const result = await chatJson(schema, {
+    system,
+    user,
+    temperature: 0.1,
+    maxTokens: 2048,
+    signal: options.signal,
+  });
   const check = assertNonDiagnostic(result.data.translatedText);
   return {
     data: { ...result.data, translatedText: check.sanitised },
@@ -433,14 +506,19 @@ export async function summarizeCase(
 
 TASK: Write a 2-4 sentence neutral summary for clinicians covering what was reported, duration, and key gaps.
 Do NOT diagnose or recommend treatments.
-Return ONLY: {"summary": string}`;
+Return ONLY a valid JSON object: {"summary": string}`;
 
   const user = `NARRATIVE: """${input.narrative ?? 'None'}"""
 SYMPTOMS: ${input.symptoms?.map((s) => s.name).join(', ') || 'None'}
 OBSERVATIONS: ${input.structuredNote ?? 'None'}`;
 
   const schema = z.object({ summary: z.string().default('') });
-  const result = await chatJson(schema, { system, user, signal: options.signal });
+  const result = await chatJson(schema, {
+    system,
+    user,
+    maxTokens: 1024,
+    signal: options.signal,
+  });
   const check = assertNonDiagnostic(result.data.summary);
   return {
     data: { summary: check.sanitised },
@@ -454,11 +532,11 @@ export async function summarizeReport(
 ): Promise<AiResult<StructuredReport>> {
   const system = `${SAFETY_PREAMBLE}
 
-TASK: Structure lab/medical report text into JSON.
+TASK: Structure lab/medical report text into a valid JSON object.
 Copy values, units and reference ranges exactly.
 Do NOT diagnose or interpret clinical meaning.
 
-Return ONLY: {"reportType": string, "collectedDate": string|null, "facilityName": string|null, "measurements": [{"name": string, "value": string|null, "unit": string|null, "referenceRange": string|null, "flag": "LOW"|"NORMAL"|"HIGH"|"UNKNOWN"}], "observations": [string], "summary": string, "uncertainFields": [string]}`;
+Return ONLY a valid JSON object: {"reportType": string, "collectedDate": string|null, "facilityName": string|null, "measurements": [{"name": string, "value": string|null, "unit": string|null, "referenceRange": string|null, "flag": "LOW"|"NORMAL"|"HIGH"|"UNKNOWN"}], "observations": [string], "summary": string, "uncertainFields": [string]}`;
 
   const user = `OCR TEXT:
 """
@@ -483,7 +561,12 @@ ${ocrText.slice(0, 10000)}
     uncertainFields: z.array(z.string()).default([]),
   });
 
-  const result = await chatJson(schema, { system, user, signal: options.signal });
+  const result = await chatJson(schema, {
+    system,
+    user,
+    maxTokens: 2048,
+    signal: options.signal,
+  });
   const check = assertNonDiagnostic(result.data.summary);
   return {
     data: { ...result.data, summary: check.sanitised },
@@ -499,7 +582,7 @@ export async function generateReferralDraft(
 
 TASK: Draft a professional referral transfer note.
 Do NOT state a diagnosis. Describe observed problems and reasons for transfer.
-Return ONLY: {"reasonForReferral": string, "clinicalSummary": string, "reportedSymptoms": string, "timelineSummary": string, "relevantReportFindings": string, "urgencyStatement": string, "informationGaps": string, "draftNote": string}`;
+Return ONLY a valid JSON object: {"reasonForReferral": string, "clinicalSummary": string, "reportedSymptoms": string, "timelineSummary": string, "relevantReportFindings": string, "urgencyStatement": string, "informationGaps": string, "draftNote": string}`;
 
   const user = `REFERRING FACILITY: ${input.fromFacilityName}
 RECEIVING FACILITY: ${input.toFacilityName}
@@ -518,7 +601,12 @@ SYMPTOMS: ${input.symptoms?.map((s) => s.name).join(', ') || 'None'}`;
     draftNote: z.string().default(''),
   });
 
-  const result = await chatJson(schema, { system, user, signal: options.signal });
+  const result = await chatJson(schema, {
+    system,
+    user,
+    maxTokens: 2048,
+    signal: options.signal,
+  });
   const check = assertNonDiagnostic(result.data.clinicalSummary);
   return {
     data: result.data,
@@ -533,7 +621,7 @@ export async function explainInformationExtraction(
 ): Promise<AiResult<ExtractionExplanation>> {
   const system = `${SAFETY_PREAMBLE}
 Explain to a clinician how structured fields were derived from patient words and lab text without diagnosing.
-Return ONLY: {"explanation": string, "steps": [{"label": string, "detail": string}], "sourcesUsed": [string], "limitations": [string]}`;
+Return ONLY a valid JSON object: {"explanation": string, "steps": [{"label": string, "detail": string}], "sourcesUsed": [string], "limitations": [string]}`;
 
   const user = `NARRATIVE: """${input.narrative ?? 'None'}"""
 EXTRACTED SYMPTOMS: ${structured.symptoms?.map((s) => s.name).join(', ') || 'None'}`;
@@ -545,7 +633,12 @@ EXTRACTED SYMPTOMS: ${structured.symptoms?.map((s) => s.name).join(', ') || 'Non
     limitations: z.array(z.string()).default([]),
   });
 
-  const result = await chatJson(schema, { system, user, signal: options.signal });
+  const result = await chatJson(schema, {
+    system,
+    user,
+    maxTokens: 2048,
+    signal: options.signal,
+  });
   return {
     data: result.data,
     meta: metaFrom(result, { passed: true, violations: [], sanitised: '' }),

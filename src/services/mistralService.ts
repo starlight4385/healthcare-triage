@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { AiUnavailableError } from './aiErrors';
+export { AiUnavailableError };
 import {
   isGroqConfigured,
   extractStructuredCase as extractStructuredCaseGroq,
