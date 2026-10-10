@@ -54,6 +54,13 @@ export function PatientPanel({
   const router = useRouter();
   const { run, isPending } = useCaseAction();
   const [targetLanguage, setTargetLanguage] = React.useState('en');
+  const [translatedText, setTranslatedText] = React.useState(caseRecord.translatedText);
+  const [translationModel, setTranslationModel] = React.useState(caseRecord.translationModel);
+
+  React.useEffect(() => {
+    setTranslatedText(caseRecord.translatedText);
+    setTranslationModel(caseRecord.translationModel);
+  }, [caseRecord.translatedText, caseRecord.translationModel]);
 
   const mayTranslate = viewer.capabilities.includes('ai:process');
   const currentSummary = caseRecord.summaries.find((summary) => summary.kind === 'CASE_SUMMARY');
@@ -61,7 +68,7 @@ export function PatientPanel({
   const originalLanguage = caseRecord.originalLanguage || caseRecord.preferredLanguage;
 
   async function translate() {
-    const result = await run({
+    const result = await run<{ translatedText?: string; model?: string }>({
       key: 'translate',
       url: `/api/cases/${caseRecord.id}/translate`,
       body: { targetLanguage },
@@ -69,7 +76,17 @@ export function PatientPanel({
       successDescription:
         'It is stored beside the original narrative. The original text is unchanged.',
     });
-    if (result) router.refresh();
+    if (result) {
+      if (result.translatedText) {
+        setTranslatedText(result.translatedText);
+      }
+      if (result.model) {
+        setTranslationModel(result.model);
+      }
+      React.startTransition(() => {
+        router.refresh();
+      });
+    }
   }
 
   return (
@@ -240,17 +257,17 @@ export function PatientPanel({
           </TabsList>
 
           <TabsContent value="translation" className="space-y-3">
-            {caseRecord.translatedText ? (
+            {translatedText ? (
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs font-medium text-muted-foreground">
                     English rendering, stored beside the original
-                    {caseRecord.translationModel ? ` · ${caseRecord.translationModel}` : ''}
+                    {translationModel ? ` · ${translationModel}` : ''}
                   </p>
                   <Badge tone="review">AI-assisted translation</Badge>
                 </div>
                 <p className="mt-1.5 whitespace-pre-wrap rounded-xl border border-border bg-muted/30 p-3.5 text-sm leading-relaxed">
-                  {caseRecord.translatedText}
+                  {translatedText}
                 </p>
                 <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
                   The original {languageLabel(originalLanguage)} text above is unchanged and remains

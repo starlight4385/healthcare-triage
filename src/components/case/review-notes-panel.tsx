@@ -85,7 +85,11 @@ export function ReviewNotesPanel({
 
   const stage = STAGE_FOR_ROLE[viewer.roleKey as RoleKey];
   const mayRecord = stage ? can(viewer.capabilities, stage.capability) : false;
-  const reviews = caseRecord.reviews;
+  const [reviews, setReviews] = React.useState(caseRecord.reviews);
+
+  React.useEffect(() => {
+    setReviews(caseRecord.reviews);
+  }, [caseRecord.reviews]);
 
   async function submitNote() {
     if (!stage) return;
@@ -108,7 +112,7 @@ export function ReviewNotesPanel({
       body.timeSpentSeconds = Math.max(0, Math.round(Number(timeSpent) * 60));
     }
 
-    const result = await run({
+    const result = await run<any>({
       key: 'add-review-note',
       url: '/api/reviews',
       body,
@@ -122,12 +126,15 @@ export function ReviewNotesPanel({
     });
 
     if (result) {
+      setReviews((prev) => [...prev, result]);
       setNotes('');
       setFindings('');
       setDecisionNote('');
       setTimeSpent('');
       setFormOpen(false);
-      router.refresh();
+      React.startTransition(() => {
+        router.refresh();
+      });
     }
   }
 

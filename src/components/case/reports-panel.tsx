@@ -205,19 +205,43 @@ export function ReportsPanel({
   const [uploadLabel, setUploadLabel] = React.useState('');
   const [uploadError, setUploadError] = React.useState<string | null>(null);
 
+  const [reports, setReports] = React.useState(caseRecord.reports);
+
+  React.useEffect(() => {
+    setReports(caseRecord.reports);
+  }, [caseRecord.reports]);
+
   const mayRunOcr = viewer.capabilities.includes('ocr:run');
   const mayVerify = viewer.capabilities.includes('case:correct-ai');
 
   async function readReport(reportId: string) {
-    const result = await run({
+    const result = await run<{
+      reportId: string;
+      ocrStatus: string;
+      ocrResult: any;
+      structuredSummary?: any;
+    }>({
       key: `ocr-${reportId}`,
       url: `/api/reports/${reportId}/ocr`,
       successMessage: 'Report read',
       successDescription: 'The extracted text is shown verbatim below. Check it against the original.',
     });
     if (result) {
+      setReports((prev) =>
+        prev.map((r) =>
+          r.id === reportId
+            ? {
+                ...r,
+                ocrStatus: result.ocrStatus,
+                ocrResult: result.ocrResult,
+              }
+            : r,
+        ),
+      );
       setExpanded(reportId);
-      router.refresh();
+      React.startTransition(() => {
+        router.refresh();
+      });
     }
   }
 
@@ -236,9 +260,26 @@ export function ReportsPanel({
       },
     });
     if (result) {
+      setReports((prev) =>
+        prev.map((r) =>
+          r.id === reportId && r.ocrResult
+            ? {
+                ...r,
+                ocrResult: {
+                  ...r.ocrResult,
+                  verifiedAt: new Date(),
+                  verifiedBy: { id: viewer.id, fullName: viewer.fullName },
+                  verificationNote: verifyNote.trim() || null,
+                },
+              }
+            : r,
+        ),
+      );
       setVerifyFor(null);
       setVerifyNote('');
-      router.refresh();
+      React.startTransition(() => {
+        router.refresh();
+      });
     }
   }
 
@@ -254,7 +295,7 @@ export function ReportsPanel({
     form.append('kind', uploadKind);
     if (uploadLabel.trim()) form.append('label', uploadLabel.trim());
 
-    const result = await run({
+    const result = await run<{ report?: any }>({
       key: 'upload-report',
       url: '/api/reports',
       formData: form,
@@ -263,10 +304,16 @@ export function ReportsPanel({
       onError: (apiError) => setUploadError(apiError.message),
     });
     if (result) {
+      if (result.report) {
+        setReports((prev) => [result.report, ...prev]);
+        setExpanded(result.report.id);
+      }
       setUploadOpen(false);
       setUploadFile(null);
       setUploadLabel('');
-      router.refresh();
+      React.startTransition(() => {
+        router.refresh();
+      });
     }
   }
 
@@ -292,7 +339,7 @@ export function ReportsPanel({
         ) : null
       }
     >
-      {caseRecord.reports.length === 0 ? (
+      {reports.length === 0 ? (
         <EmptyState
           icon={<FileText aria-hidden />}
           title="No documents attached"
@@ -305,7 +352,7 @@ export function ReportsPanel({
         />
       ) : (
         <ul className="space-y-3">
-          {caseRecord.reports.map((report) => {
+          {reports.map((report) => {
             const ocr = report.ocrResult;
             const structured = ocr
               ? parseJsonObject<Record<string, unknown>>(ocr.verifiedSummaryJson)
