@@ -341,6 +341,34 @@ async function runDeterministicClassification(
     });
   }
 
+  // Clinical routing protocol:
+  // Red & Orange -> Emergency Unit (shared emergency queue)
+  // Yellow, Green & Blue -> OPD Section (Dr. Anjali Menon)
+  const isEmergency = merged.category === 'URGENT' || merged.category === 'ORANGE';
+  if (isEmergency) {
+    await prisma.case.update({
+      where: { id: caseId },
+      data: {
+        assignedToId: null,
+        assignedRole: null,
+      },
+    });
+  } else {
+    const drMenon = await prisma.user.findFirst({
+      where: { email: 'dr.menon@demo.triage' },
+      select: { id: true, roleKey: true },
+    });
+    if (drMenon) {
+      await prisma.case.update({
+        where: { id: caseId },
+        data: {
+          assignedToId: drMenon.id,
+          assignedRole: drMenon.roleKey,
+        },
+      });
+    }
+  }
+
   return { ruleResult, merged, finalPriority, urgencyFlags, assessment };
 }
 

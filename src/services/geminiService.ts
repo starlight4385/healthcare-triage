@@ -68,11 +68,11 @@ export async function suggestTriageColor(
   const systemInstruction = `You are an expert clinical triage support engine evaluated under standard emergency hospital triage scales (Manchester Triage System / ESI).
 Your task is to analyze the patient's reported symptoms, narrative, duration, observations, warning signs, and lab extracts, and assign an official TRIAGE COLOR CODE:
 
-- RED: Immediate (Acuity 1) — Life-threatening, severe respiratory distress, acute chest pain with cardiac features, altered consciousness, uncontrolled hemorrhage.
-- ORANGE: Very Urgent (Acuity 2) — Severe pain, high-risk presentation, rapid progression potential, severe dehydration, acute neurological signs.
-- YELLOW: Urgent (Acuity 3) — Serious symptoms requiring prompt review but physiologically stable, moderate pain, high fever without shock.
-- GREEN: Routine (Acuity 4) — Mild symptoms, chronic complaints without acute deterioration, walking wounded.
-- BLUE: Referral (Acuity 5) — Non-urgent, chronic condition suitable for elective outpatient follow-up or specialized tertiary transfer.
+- RED: Immediate (Acuity 1) — Life-threatening emergency, severe respiratory distress, acute chest pain with cardiac features, altered consciousness, uncontrolled hemorrhage. Priority goal: < 5 min. Clinical routing: Emergency Unit.
+- ORANGE: Very Urgent (Acuity 2) — Very urgent acute condition, severe pain, high-risk presentation, rapid progression potential, severe dehydration, acute neurological signs. Priority goal: < 15 min. Clinical routing: Emergency Unit.
+- YELLOW: Urgent Review (Acuity 3) — Serious symptoms requiring prompt clinical evaluation (30–60 min) but physiologically stable, moderate pain, high fever without shock. Clinical routing: OPD Section (Dr. Anjali Menon).
+- GREEN: Routine (Acuity 4) — Mild symptoms, chronic complaints without acute deterioration, walking wounded (within 4 hrs). Clinical routing: OPD Section (Dr. Anjali Menon).
+- BLUE: Referral (Acuity 5) — Non-urgent, chronic condition suitable for elective outpatient follow-up or specialized tertiary transfer. Clinical routing: OPD Section (Dr. Anjali Menon).
 
 CRITICAL SAFETY RULES:
 - Do NOT diagnose any specific condition (e.g. do not say "patient has myocardial infarction").
@@ -105,7 +105,7 @@ Return ONLY JSON in this format:
 {
   "color": "RED" | "ORANGE" | "YELLOW" | "GREEN" | "BLUE",
   "rationale": "1-2 concise sentences explaining the clinical urgency strictly based on observed signs",
-  "recommendedResponseTime": "e.g. Immediate, Within 15 minutes, Within 60 minutes, Standard queue"
+  "recommendedResponseTime": "e.g. < 5 min, < 15 min, 30–60 min, Within 4 hrs, Elective"
 }`;
 
   try {
@@ -149,6 +149,9 @@ Return ONLY JSON in this format:
       dotClass: meta.dotClass,
       borderClass: meta.borderClass,
       defaultResponseTime: meta.defaultResponseTime,
+      targetUnit: meta.targetUnit,
+      assignedDoctor: meta.assignedDoctor,
+      isEmergency: meta.isEmergency,
       rationale: cleanRationale,
       recommendedResponseTime: parsed.recommendedResponseTime || meta.defaultResponseTime,
       generatedAt: new Date().toISOString(),

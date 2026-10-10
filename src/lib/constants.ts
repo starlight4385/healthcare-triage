@@ -52,48 +52,88 @@ export const ROLE_HOME: Record<RoleKey, string> = {
  * case to the right human — they are explicitly NOT medical diagnoses.
  */
 export const TRIAGE_CATEGORY = {
-  ROUTINE: 'ROUTINE',
-  REVIEW: 'REVIEW',
   URGENT: 'URGENT',
+  ORANGE: 'ORANGE',
+  REVIEW: 'REVIEW',
+  ROUTINE: 'ROUTINE',
   REFERRAL: 'REFERRAL',
 } as const;
 export type TriageCategory = (typeof TRIAGE_CATEGORY)[keyof typeof TRIAGE_CATEGORY];
 
 export const TRIAGE_CATEGORY_META: Record<
   TriageCategory,
-  { label: string; description: string; priority: number; tone: ToneKey; color: string; emoji: string }
+  {
+    label: string;
+    description: string;
+    priority: number;
+    tone: ToneKey;
+    color: string;
+    emoji: string;
+    responseTime: string;
+    targetUnit: string;
+    assignedDoctor: string;
+    isEmergency: boolean;
+  }
 > = {
   URGENT: {
-    label: 'Urgent',
-    description: 'Configured warning signs detected — needs a qualified professional now.',
+    label: 'Immediate',
+    description: 'Life-threatening emergency (< 5 min). Directly routed to Emergency Unit.',
     priority: 1,
     tone: 'urgent',
     color: 'Red',
     emoji: '🔴',
+    responseTime: '< 5 min',
+    targetUnit: 'Emergency Unit',
+    assignedDoctor: 'Emergency Medical Team',
+    isEmergency: true,
+  },
+  ORANGE: {
+    label: 'Very Urgent',
+    description: 'Very urgent acute condition (< 15 min). Directly routed to Emergency Unit.',
+    priority: 2,
+    tone: 'orange',
+    color: 'Orange',
+    emoji: '🟠',
+    responseTime: '< 15 min',
+    targetUnit: 'Emergency Unit',
+    assignedDoctor: 'Emergency Medical Team',
+    isEmergency: true,
   },
   REVIEW: {
-    label: 'Review',
-    description: 'Information needs a clinician to look at it before any decision.',
+    label: 'Urgent Review',
+    description: 'Urgent clinical evaluation (30–60 min). Routed to OPD Section (Dr. Anjali Menon).',
     priority: 3,
     tone: 'review',
     color: 'Yellow',
     emoji: '🟡',
+    responseTime: '30–60 min',
+    targetUnit: 'OPD Section',
+    assignedDoctor: 'Dr. Anjali Menon',
+    isEmergency: false,
   },
   ROUTINE: {
     label: 'Routine',
-    description: 'No configured warning signs found. Normal queue order.',
+    description: 'Routine primary care (within 4 hrs). Routed to OPD Section (Dr. Anjali Menon).',
     priority: 4,
     tone: 'routine',
     color: 'Green',
     emoji: '🟢',
+    responseTime: 'Within 4 hrs',
+    targetUnit: 'OPD Section',
+    assignedDoctor: 'Dr. Anjali Menon',
+    isEmergency: false,
   },
   REFERRAL: {
     label: 'Referral',
-    description: 'Likely to need a higher facility; prepare for professional review.',
-    priority: 2,
+    description: 'Elective specialist referral. Routed to OPD Section (Dr. Anjali Menon).',
+    priority: 5,
     tone: 'referral',
     color: 'Blue',
     emoji: '🔵',
+    responseTime: 'Elective',
+    targetUnit: 'OPD Section',
+    assignedDoctor: 'Dr. Anjali Menon',
+    isEmergency: false,
   },
 };
 
@@ -460,6 +500,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
 export type ToneKey =
   | 'routine'
   | 'review'
+  | 'orange'
   | 'urgent'
   | 'referral'
   | 'followup'
@@ -504,6 +545,13 @@ export const TONE_CLASSES: Record<ToneKey, ToneClassSet> = {
     soft: 'bg-amber-50 border-amber-200 dark:bg-amber-500/10 dark:border-amber-500/25',
     text: 'text-amber-800 dark:text-amber-300',
     solid: 'bg-amber-500',
+  },
+  orange: {
+    badge: 'bg-orange-50 text-orange-800 ring-orange-600/25 dark:bg-orange-500/10 dark:text-orange-300 dark:ring-orange-400/25',
+    dot: 'bg-orange-500 dark:bg-orange-400',
+    soft: 'bg-orange-50 border-orange-200 dark:bg-orange-500/10 dark:border-orange-500/25',
+    text: 'text-orange-800 dark:text-orange-300',
+    solid: 'bg-orange-500',
   },
   urgent: {
     badge: 'bg-red-50 text-red-700 ring-red-600/20 dark:bg-red-500/10 dark:text-red-300 dark:ring-red-400/25',

@@ -14,6 +14,9 @@ export interface TriageColorInfo {
   dotClass: string;
   borderClass: string;
   defaultResponseTime: string;
+  targetUnit?: string;
+  assignedDoctor?: string;
+  isEmergency?: boolean;
   rationale?: string;
   model?: string;
 }
@@ -28,6 +31,9 @@ export const TRIAGE_COLOR_META: Record<
     dotClass: string;
     borderClass: string;
     defaultResponseTime: string;
+    targetUnit: string;
+    assignedDoctor: string;
+    isEmergency: boolean;
   }
 > = {
   RED: {
@@ -38,7 +44,10 @@ export const TRIAGE_COLOR_META: Record<
       'bg-red-50 text-red-700 ring-red-600/25 dark:bg-red-950/40 dark:text-red-300 dark:ring-red-400/30',
     dotClass: 'bg-red-500 animate-pulse',
     borderClass: 'border-red-500/40 shadow-red-500/10',
-    defaultResponseTime: 'Immediate clinical evaluation',
+    defaultResponseTime: '< 5 min',
+    targetUnit: 'Emergency Unit',
+    assignedDoctor: 'Emergency Medical Team',
+    isEmergency: true,
   },
   ORANGE: {
     label: 'Very Urgent (Orange)',
@@ -48,17 +57,23 @@ export const TRIAGE_COLOR_META: Record<
       'bg-orange-50 text-orange-800 ring-orange-600/25 dark:bg-orange-950/40 dark:text-orange-300 dark:ring-orange-400/30',
     dotClass: 'bg-orange-500',
     borderClass: 'border-orange-500/40 shadow-orange-500/10',
-    defaultResponseTime: 'Review within 10–15 minutes',
+    defaultResponseTime: '< 15 min',
+    targetUnit: 'Emergency Unit',
+    assignedDoctor: 'Emergency Medical Team',
+    isEmergency: true,
   },
   YELLOW: {
-    label: 'Urgent (Yellow)',
+    label: 'Urgent Review (Yellow)',
     level: 3,
     hex: '#eab308',
     badgeClass:
       'bg-amber-50 text-amber-800 ring-amber-600/25 dark:bg-amber-950/40 dark:text-amber-300 dark:ring-amber-400/30',
     dotClass: 'bg-amber-500',
     borderClass: 'border-amber-500/40 shadow-amber-500/10',
-    defaultResponseTime: 'Review within 30–60 minutes',
+    defaultResponseTime: '30–60 min',
+    targetUnit: 'OPD Section',
+    assignedDoctor: 'Dr. Anjali Menon',
+    isEmergency: false,
   },
   GREEN: {
     label: 'Routine (Green)',
@@ -68,7 +83,10 @@ export const TRIAGE_COLOR_META: Record<
       'bg-emerald-50 text-emerald-800 ring-emerald-600/25 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-400/30',
     dotClass: 'bg-emerald-500',
     borderClass: 'border-emerald-500/40 shadow-emerald-500/10',
-    defaultResponseTime: 'Standard queue / within 4 hours',
+    defaultResponseTime: 'Within 4 hrs',
+    targetUnit: 'OPD Section',
+    assignedDoctor: 'Dr. Anjali Menon',
+    isEmergency: false,
   },
   BLUE: {
     label: 'Referral (Blue)',
@@ -78,7 +96,10 @@ export const TRIAGE_COLOR_META: Record<
       'bg-blue-50 text-blue-800 ring-blue-600/25 dark:bg-blue-950/40 dark:text-blue-300 dark:ring-blue-400/30',
     dotClass: 'bg-blue-500',
     borderClass: 'border-blue-500/40 shadow-blue-500/10',
-    defaultResponseTime: 'Outpatient / Specialist transfer',
+    defaultResponseTime: 'Elective',
+    targetUnit: 'OPD Section',
+    assignedDoctor: 'Dr. Anjali Menon',
+    isEmergency: false,
   },
 };
 
@@ -104,6 +125,9 @@ export function resolveCaseTriageColor(caseRecord: {
           dotClass: meta.dotClass,
           borderClass: meta.borderClass,
           defaultResponseTime: meta.defaultResponseTime,
+          targetUnit: parsed.targetUnit || meta.targetUnit,
+          assignedDoctor: parsed.assignedDoctor || meta.assignedDoctor,
+          isEmergency: parsed.isEmergency ?? meta.isEmergency,
           rationale: parsed.rationale,
           model: parsed.model || 'gemini-3.8-flash',
         };
@@ -116,10 +140,10 @@ export function resolveCaseTriageColor(caseRecord: {
   // Fallback heuristic based on workflow triageCategory and priority
   let color: TriageColorCode = 'YELLOW';
   if (caseRecord.triageCategory === 'URGENT' || caseRecord.priority === 1) color = 'RED';
-  else if (caseRecord.triageCategory === 'REVIEW' && caseRecord.priority <= 2) color = 'ORANGE';
-  else if (caseRecord.triageCategory === 'REVIEW') color = 'YELLOW';
-  else if (caseRecord.triageCategory === 'ROUTINE') color = 'GREEN';
-  else if (caseRecord.triageCategory === 'REFERRAL') color = 'BLUE';
+  else if (caseRecord.triageCategory === 'ORANGE' || caseRecord.priority === 2) color = 'ORANGE';
+  else if (caseRecord.triageCategory === 'REVIEW' || caseRecord.priority === 3) color = 'YELLOW';
+  else if (caseRecord.triageCategory === 'ROUTINE' || caseRecord.priority === 4) color = 'GREEN';
+  else if (caseRecord.triageCategory === 'REFERRAL' || caseRecord.priority >= 5) color = 'BLUE';
 
   const meta = TRIAGE_COLOR_META[color];
   return {
@@ -131,6 +155,9 @@ export function resolveCaseTriageColor(caseRecord: {
     dotClass: meta.dotClass,
     borderClass: meta.borderClass,
     defaultResponseTime: meta.defaultResponseTime,
+    targetUnit: meta.targetUnit,
+    assignedDoctor: meta.assignedDoctor,
+    isEmergency: meta.isEmergency,
     rationale: `Acuity color assigned based on clinical category: ${caseRecord.triageCategory}.`,
   };
 }

@@ -182,9 +182,19 @@ export function CaseHeader({ caseRecord }: { caseRecord: CaseDetail }) {
                       {triageColorInfo.rationale || 'Acuity level assigned based on reported patient symptoms.'}
                     </p>
 
-                    <div className="mt-3 rounded-lg bg-muted/60 p-2 text-[11px] text-muted-foreground">
-                      <span className="font-semibold text-foreground">Response Goal:</span>{' '}
-                      {triageColorInfo.defaultResponseTime}
+                    <div className="mt-3 space-y-1.5 rounded-lg bg-muted/60 p-2.5 text-[11px] text-muted-foreground">
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold text-foreground">Response Goal:</span>
+                        <span className="font-bold text-foreground">{triageColorInfo.defaultResponseTime}</span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold text-foreground">Target Unit:</span>
+                        <span className="font-medium text-foreground">{triageColorInfo.targetUnit ?? (triageColorInfo.isEmergency ? 'Emergency Unit' : 'OPD Section')}</span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold text-foreground">Attending:</span>
+                        <span className="font-medium text-foreground">{triageColorInfo.assignedDoctor ?? (triageColorInfo.isEmergency ? 'Emergency Medical Team' : 'Dr. Anjali Menon')}</span>
+                      </div>
                     </div>
 
                     <button
@@ -238,7 +248,11 @@ export function CaseHeader({ caseRecord }: { caseRecord: CaseDetail }) {
               <span>•</span>
               <span className="inline-flex items-center gap-1">
                 <Stethoscope className="size-3" />
-                {caseRecord.assignedTo ? caseRecord.assignedTo.fullName : 'Shared Queue'}
+                {caseRecord.assignedTo
+                  ? `${caseRecord.assignedTo.fullName} (OPD)`
+                  : triageColorInfo.targetUnit
+                    ? `${triageColorInfo.targetUnit} (${triageColorInfo.assignedDoctor ?? 'Shared Queue'})`
+                    : 'Shared Queue'}
               </span>
               <span>•</span>
               <span>{languageLabel(caseRecord.preferredLanguage)}</span>

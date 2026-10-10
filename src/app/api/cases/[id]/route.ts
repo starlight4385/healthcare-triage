@@ -228,12 +228,31 @@ export const PATCH = withApi(
         const newCat = body.triageCategory ?? caseRecord.triageCategory;
         const colorMap: Record<string, TriageColorCode> = {
           URGENT: 'RED',
+          ORANGE: 'ORANGE',
           REVIEW: 'YELLOW',
           ROUTINE: 'GREEN',
           REFERRAL: 'BLUE',
         };
         const targetColor = colorMap[newCat] ?? 'YELLOW';
         const colorMeta = TRIAGE_COLOR_META[targetColor];
+
+        // Automatic clinical routing: Red & Orange -> Emergency Unit; Yellow, Green, Blue -> Dr. Anjali Menon (OPD)
+        if (body.assignedToId === undefined) {
+          if (newCat === 'URGENT' || newCat === 'ORANGE') {
+            data.assignedToId = null;
+            data.assignedRole = null;
+          } else {
+            const drMenon = await prisma.user.findFirst({
+              where: { email: 'dr.menon@demo.triage' },
+              select: { id: true, roleKey: true },
+            });
+            if (drMenon) {
+              data.assignedToId = drMenon.id;
+              data.assignedRole = drMenon.roleKey;
+            }
+          }
+        }
+
         if (colorMeta) {
           await tx.aISummary.updateMany({
             where: { caseId: id, kind: 'TRIAGE_COLOR' },
@@ -250,6 +269,10 @@ export const PATCH = withApi(
                 color: targetColor,
                 colorLabel: colorMeta.label,
                 urgencyLevel: colorMeta.level,
+                defaultResponseTime: colorMeta.defaultResponseTime,
+                targetUnit: colorMeta.targetUnit,
+                assignedDoctor: colorMeta.assignedDoctor,
+                isEmergency: colorMeta.isEmergency,
                 rationale: `Category updated to ${newCat} via clinical override: ${(body.categoryReason || '').trim() || 'Clinical reclassification'}.`,
                 model: 'clinical-override',
               }),

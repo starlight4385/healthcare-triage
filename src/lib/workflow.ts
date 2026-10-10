@@ -445,9 +445,10 @@ export function isTerminal(state: WorkflowState): boolean {
  * lower a category that the deterministic safety layer raised.
  */
 export const CATEGORY_RANK: Record<TriageCategory, number> = {
-  URGENT: 4,
-  REFERRAL: 3,
-  REVIEW: 2,
+  URGENT: 5,
+  ORANGE: 4,
+  REVIEW: 3,
+  REFERRAL: 2,
   ROUTINE: 1,
 };
 
@@ -457,9 +458,10 @@ export function maxCategory(a: TriageCategory, b: TriageCategory): TriageCategor
 
 export const CATEGORY_TO_PRIORITY: Record<TriageCategory, number> = {
   URGENT: 1,
-  REFERRAL: 2,
+  ORANGE: 2,
   REVIEW: 3,
   ROUTINE: 4,
+  REFERRAL: 5,
 };
 
 export const FINAL_ACTION_TO_STATUS: Record<FinalAction, CaseStatus> = {

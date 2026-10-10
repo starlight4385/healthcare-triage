@@ -672,7 +672,14 @@ export function ActionPanel({
                 <Select
                   id="category-select"
                   value={category}
-                  onChange={(event) => setCategory(event.target.value)}
+                  onChange={(event) => {
+                    const newCat = event.target.value as TriageCategory;
+                    setCategory(newCat);
+                    const meta = TRIAGE_CATEGORY_META[newCat];
+                    if (meta) {
+                      setPriority(String(meta.priority));
+                    }
+                  }}
                 >
                   {(Object.keys(TRIAGE_CATEGORY_META) as TriageCategory[]).map((key) => {
                     const m = TRIAGE_CATEGORY_META[key];
@@ -684,15 +691,21 @@ export function ActionPanel({
                   })}
                 </Select>
               </Field>
-              <Field label="Priority (1 = highest)" htmlFor="priority-select">
+              <Field label="Priority level" htmlFor="priority-select">
                 <Select
                   id="priority-select"
                   value={priority}
                   onChange={(event) => setPriority(event.target.value)}
                 >
-                  {['1', '2', '3', '4'].map((value) => (
-                    <option key={value} value={value}>
-                      Priority {value} {value === '1' ? '(Immediate / Highest)' : value === '4' ? '(Routine)' : ''}
+                  {[
+                    { val: '1', label: 'Priority 1 (Immediate < 5 min — Emergency Unit)' },
+                    { val: '2', label: 'Priority 2 (Very Urgent < 15 min — Emergency Unit)' },
+                    { val: '3', label: 'Priority 3 (Urgent Review 30–60 min — Dr. Anjali Menon)' },
+                    { val: '4', label: 'Priority 4 (Routine Within 4 hrs — Dr. Anjali Menon)' },
+                    { val: '5', label: 'Priority 5 (Elective / Transfer — Dr. Anjali Menon)' },
+                  ].map((opt) => (
+                    <option key={opt.val} value={opt.val}>
+                      {opt.label}
                     </option>
                   ))}
                 </Select>
@@ -700,13 +713,19 @@ export function ActionPanel({
             </div>
 
             {/* Target category colored circle card */}
-            <div className="flex items-center justify-between rounded-xl border border-border/70 bg-card p-3 shadow-2xs">
-              <div className="flex items-center gap-2.5">
-                <span className="text-xs text-muted-foreground">Selected target:</span>
-                <CategoryBadge category={category} showDot={true} className="text-xs px-2.5 py-1" />
+            <div className="rounded-xl border border-border/70 bg-card p-3 shadow-2xs space-y-2">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <span className="text-xs text-muted-foreground">Selected target:</span>
+                  <CategoryBadge category={category} showDot={true} className="text-xs px-2.5 py-1" />
+                </div>
+                <div className="text-[11px] text-muted-foreground">
+                  Priority: <span className="font-semibold text-foreground">{priority}</span>
+                </div>
               </div>
-              <div className="text-[11px] text-muted-foreground">
-                Priority: <span className="font-semibold text-foreground">{priority}</span>
+              <div className="flex items-center justify-between text-[11px] border-t border-border/40 pt-2 text-muted-foreground">
+                <span>Unit: <strong className="text-foreground">{TRIAGE_CATEGORY_META[category as TriageCategory]?.targetUnit ?? 'OPD Section'}</strong></span>
+                <span>Attending: <strong className="text-foreground">{TRIAGE_CATEGORY_META[category as TriageCategory]?.assignedDoctor ?? 'Dr. Anjali Menon'}</strong></span>
               </div>
             </div>
 

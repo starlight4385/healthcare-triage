@@ -709,10 +709,10 @@ export function resolveCurrentTriageColor(caseRecord: CaseDetail): GeminiTriageC
 
   let color: TriageColorCode = 'YELLOW';
   if (caseRecord.triageCategory === 'URGENT' || caseRecord.priority === 1) color = 'RED';
-  else if (caseRecord.triageCategory === 'REVIEW' && caseRecord.priority <= 2) color = 'ORANGE';
-  else if (caseRecord.triageCategory === 'REVIEW') color = 'YELLOW';
-  else if (caseRecord.triageCategory === 'ROUTINE') color = 'GREEN';
-  else if (caseRecord.triageCategory === 'REFERRAL') color = 'BLUE';
+  else if (caseRecord.triageCategory === 'ORANGE' || caseRecord.priority === 2) color = 'ORANGE';
+  else if (caseRecord.triageCategory === 'REVIEW' || caseRecord.priority === 3) color = 'YELLOW';
+  else if (caseRecord.triageCategory === 'ROUTINE' || caseRecord.priority === 4) color = 'GREEN';
+  else if (caseRecord.triageCategory === 'REFERRAL' || caseRecord.priority >= 5) color = 'BLUE';
 
   const meta = TRIAGE_COLOR_META[color];
   return {
@@ -724,6 +724,9 @@ export function resolveCurrentTriageColor(caseRecord: CaseDetail): GeminiTriageC
     dotClass: meta.dotClass,
     borderClass: meta.borderClass,
     defaultResponseTime: meta.defaultResponseTime,
+    targetUnit: meta.targetUnit,
+    assignedDoctor: meta.assignedDoctor,
+    isEmergency: meta.isEmergency,
     rationale: `Acuity color aligned with active workflow category (${caseRecord.triageCategory}).`,
     recommendedResponseTime: meta.defaultResponseTime,
     generatedAt: caseRecord.createdAt.toISOString(),

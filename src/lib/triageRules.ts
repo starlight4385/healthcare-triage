@@ -661,9 +661,10 @@ export function runTriageRules(
 
   // Highest forced category wins.
   const rank: Record<TriageCategory, number> = {
-    [TRIAGE_CATEGORY.URGENT]: 4,
-    [TRIAGE_CATEGORY.REFERRAL]: 3,
-    [TRIAGE_CATEGORY.REVIEW]: 2,
+    [TRIAGE_CATEGORY.URGENT]: 5,
+    [TRIAGE_CATEGORY.ORANGE]: 4,
+    [TRIAGE_CATEGORY.REVIEW]: 3,
+    [TRIAGE_CATEGORY.REFERRAL]: 2,
     [TRIAGE_CATEGORY.ROUTINE]: 1,
   };
 
@@ -708,9 +709,10 @@ export function mergeCategory(
 ): { category: TriageCategory; cappedByRules: boolean } {
   if (!other) return { category: ruleCategory, cappedByRules: false };
   const rank: Record<TriageCategory, number> = {
-    [TRIAGE_CATEGORY.URGENT]: 4,
-    [TRIAGE_CATEGORY.REFERRAL]: 3,
-    [TRIAGE_CATEGORY.REVIEW]: 2,
+    [TRIAGE_CATEGORY.URGENT]: 5,
+    [TRIAGE_CATEGORY.ORANGE]: 4,
+    [TRIAGE_CATEGORY.REVIEW]: 3,
+    [TRIAGE_CATEGORY.REFERRAL]: 2,
     [TRIAGE_CATEGORY.ROUTINE]: 1,
   };
   const cappedByRules = rank[other] < rank[ruleCategory];

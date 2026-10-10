@@ -99,7 +99,7 @@ const STATUS_ORDER: CaseStatus[] = [
   'CLOSED',
 ];
 
-const CATEGORY_ORDER: TriageCategory[] = ['URGENT', 'REFERRAL', 'REVIEW', 'ROUTINE'];
+const CATEGORY_ORDER: TriageCategory[] = ['URGENT', 'ORANGE', 'REVIEW', 'ROUTINE', 'REFERRAL'];
 
 /**
  * The search box holds the typed query locally while the reviewer types. It is
@@ -475,7 +475,15 @@ export function CaseQueue({
                     <TableCell>
                       <CategoryBadge category={row.triageCategory} />
                       <span className="mt-1 block text-[10px] tabular-nums text-muted-foreground">
-                        priority {row.priority}
+                        {row.triageCategory === 'URGENT'
+                          ? '🚨 Emergency Unit (< 5 min)'
+                          : row.triageCategory === 'ORANGE'
+                            ? '🚨 Emergency Unit (< 15 min)'
+                            : row.triageCategory === 'REVIEW'
+                              ? '🏥 OPD (30–60 min)'
+                              : row.triageCategory === 'ROUTINE'
+                                ? '🏥 OPD (Within 4 hrs)'
+                                : '🏥 OPD (Elective)'}
                       </span>
                     </TableCell>
                     <TableCell>
@@ -496,13 +504,25 @@ export function CaseQueue({
                     <TableCell className="text-sm">
                       {row.assignedTo ? (
                         <>
-                          {row.assignedTo.fullName}
+                          <span className="font-medium">{row.assignedTo.fullName}</span>
                           <span className="block text-[10px] text-muted-foreground">
-                            {ROLE_LABELS[row.assignedTo.roleKey as RoleKey] ?? row.assignedTo.roleKey}
+                            OPD Section Doctor
+                          </span>
+                        </>
+                      ) : row.triageCategory === 'URGENT' || row.triageCategory === 'ORANGE' ? (
+                        <>
+                          <span className="font-medium text-red-600 dark:text-red-400">Emergency Unit</span>
+                          <span className="block text-[10px] text-muted-foreground">
+                            Emergency Medical Team
                           </span>
                         </>
                       ) : (
-                        <span className="text-muted-foreground">Shared queue</span>
+                        <>
+                          <span className="font-medium text-amber-700 dark:text-amber-400">Dr. Anjali Menon</span>
+                          <span className="block text-[10px] text-muted-foreground">
+                            OPD Section Doctor
+                          </span>
+                        </>
                       )}
                     </TableCell>
                     <TableCell className="no-print text-right">
