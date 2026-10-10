@@ -188,7 +188,7 @@ export const patientSchema = z.object({
     .optional(),
   ageUnit: z.enum(['years', 'months']).default('years'),
   gender: z.enum(['FEMALE', 'MALE', 'OTHER', 'UNDISCLOSED']).nullable().optional(),
-  phone: z.string().trim().max(20).nullable().optional(),
+  phone: z.string().trim().min(5, 'Phone number is required.').max(20, 'Phone number must be under 20 characters.'),
   guardianName: z.string().trim().max(120).nullable().optional(),
   relationship: z.string().trim().max(60).nullable().optional(),
   addressLine: z.string().trim().max(240).nullable().optional(),

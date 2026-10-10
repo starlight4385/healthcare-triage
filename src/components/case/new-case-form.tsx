@@ -62,9 +62,8 @@ const GENDERS = [
 ];
 
 const RELATIONSHIPS = [
-  { value: 'HEALTH_WORKER_ON_BEHALF', label: 'Health worker, on the patient’s behalf' },
-  { value: 'GUARDIAN', label: 'Parent / guardian' },
   { value: 'SELF', label: 'The patient themselves' },
+  { value: 'GUARDIAN', label: 'Parent / guardian' },
 ];
 
 interface Attachment {
@@ -102,7 +101,7 @@ export function NewCaseForm({
   const [phone, setPhone] = React.useState('');
   const [village, setVillage] = React.useState('');
   const [guardianName, setGuardianName] = React.useState('');
-  const [relationship, setRelationship] = React.useState('HEALTH_WORKER_ON_BEHALF');
+  const [relationship, setRelationship] = React.useState('SELF');
 
   const [preferredLanguage, setPreferredLanguage] = React.useState(defaultLanguage);
   const [facilityId, setFacilityId] = React.useState(defaultFacilityId ?? '');
@@ -210,6 +209,7 @@ export function NewCaseForm({
 
     const local: Record<string, string[]> = {};
     if (fullName.trim().length < 2) local['patient.fullName'] = ['Enter the patient’s name.'];
+    if (phone.trim().length < 5) local['patient.phone'] = ['Phone number is required.'];
     if (narrative.trim().length < 5) {
       local['patientNarrative'] = [
         'Record what the patient said about the problem (at least a few words).',
@@ -408,12 +408,19 @@ export function NewCaseForm({
             </Select>
           </Field>
 
-          <Field label="Phone (optional)" htmlFor="phone">
+          <Field
+            label="Phone number"
+            htmlFor="phone"
+            required
+            error={errorFor('patient.phone')}
+          >
             <Input
               id="phone"
               value={phone}
               onChange={(event) => setPhone(event.target.value)}
               inputMode="tel"
+              placeholder="e.g. 9876543210"
+              required
             />
           </Field>
 

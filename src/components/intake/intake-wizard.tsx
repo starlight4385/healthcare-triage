@@ -187,7 +187,6 @@ const CONSENT_CHECKBOX_LABEL =
 const RELATIONSHIP_OPTIONS: { value: ConsentRelationship; label: string }[] = [
   { value: 'SELF', label: 'Myself' },
   { value: 'GUARDIAN', label: 'Parent or guardian' },
-  { value: 'HEALTH_WORKER_ON_BEHALF', label: 'Health worker, on their behalf' },
 ];
 
 const GENDER_OPTIONS: { value: Gender; label: string }[] = [
@@ -1013,6 +1012,13 @@ export function IntakeWizard({ signedInName }: { signedInName: string | null }) 
       }));
       return;
     }
+    if (phone.trim().length < 5) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        'patient.phone': ['Please enter a contact phone number.'],
+      }));
+      return;
+    }
     if (age.trim() !== '' && !ageIsKnown) {
       setFieldErrors((prev) => ({
         ...prev,
@@ -1020,7 +1026,7 @@ export function IntakeWizard({ signedInName }: { signedInName: string | null }) 
       }));
       return;
     }
-    clearFieldErrors('patient.fullName', 'patient.age');
+    clearFieldErrors('patient.fullName', 'patient.phone', 'patient.age');
     setStep(3);
     scrollToTop();
   }
@@ -2048,9 +2054,10 @@ function StepDetails(props: StepDetailsProps) {
       ) : null}
 
       <Field
-        label="Phone number (optional)"
+        label="Phone number"
         htmlFor="intake-phone"
-        hint="Any number where the health worker can reach you."
+        required
+        hint="Contact phone number where the care team can reach you."
         error={props.err('patient.phone')}
       >
         <Input
@@ -2062,6 +2069,7 @@ function StepDetails(props: StepDetailsProps) {
           value={props.phone}
           onChange={(event) => props.setPhone(event.target.value)}
           placeholder="+91 90000 00000"
+          required
         />
       </Field>
 
