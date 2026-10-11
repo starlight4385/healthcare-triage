@@ -14,7 +14,7 @@ import {
 import { NovumIcon } from '@/components/ui/novum-logo';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
-import { DEMO_SWITCH_ROLES, isDemoModeEnabled } from '@/lib/demo';
+import { DEMO_ACCOUNTS, DEMO_SWITCH_ROLES, isDemoModeEnabled } from '@/lib/demo';
 import {
   LANGUAGE_CODES,
   ROLE_HOME,
@@ -75,36 +75,46 @@ export default async function LoginPage() {
   const demoEnabled = isDemoModeEnabled();
 
   if (demoEnabled) {
-    const rows = await prisma.user.findMany({
-      where: { isDemoUser: true, isActive: true },
-      select: {
-        email: true,
-        fullName: true,
-        roleKey: true,
-        facility: { select: { name: true } },
-      },
-    });
+    try {
+      const rows = await prisma.user.findMany({
+        where: { isDemoUser: true, isActive: true },
+        select: {
+          email: true,
+          fullName: true,
+          roleKey: true,
+          facility: { select: { name: true } },
+        },
+      });
 
-    // Present the buttons in the order the demo narrative walks through them.
-    const seenRoles = new Set<string>();
-    demoAccounts = rows
-      .filter((r) => (DEMO_SWITCH_ROLES as readonly string[]).includes(r.roleKey))
-      .filter((r) => {
-        if (seenRoles.has(r.roleKey)) return false;
-        seenRoles.add(r.roleKey);
-        return true;
-      })
-      .map((r) => ({
-        email: r.email,
-        fullName: r.fullName,
-        roleKey: r.roleKey as RoleKey,
-        facilityName: r.facility?.name ?? null,
-      }))
-      .sort(
-        (a, b) =>
-          DEMO_SWITCH_ROLES.indexOf(a.roleKey as (typeof DEMO_SWITCH_ROLES)[number]) -
-          DEMO_SWITCH_ROLES.indexOf(b.roleKey as (typeof DEMO_SWITCH_ROLES)[number]),
-      );
+      // Present the buttons in the order the demo narrative walks through them.
+      const seenRoles = new Set<string>();
+      demoAccounts = rows
+        .filter((r) => (DEMO_SWITCH_ROLES as readonly string[]).includes(r.roleKey))
+        .filter((r) => {
+          if (seenRoles.has(r.roleKey)) return false;
+          seenRoles.add(r.roleKey);
+          return true;
+        })
+        .map((r) => ({
+          email: r.email,
+          fullName: r.fullName,
+          roleKey: r.roleKey as RoleKey,
+          facilityName: r.facility?.name ?? null,
+        }))
+        .sort(
+          (a, b) =>
+            DEMO_SWITCH_ROLES.indexOf(a.roleKey as (typeof DEMO_SWITCH_ROLES)[number]) -
+            DEMO_SWITCH_ROLES.indexOf(b.roleKey as (typeof DEMO_SWITCH_ROLES)[number]),
+        );
+    } catch (err) {
+      console.warn('Unable to query demo accounts from database, using static fallback:', err);
+      demoAccounts = DEMO_ACCOUNTS.map((a) => ({
+        email: a.email,
+        fullName: a.fullName,
+        roleKey: a.roleKey as RoleKey,
+        facilityName: 'PHC Bhubaneswar (Primary)',
+      }));
+    }
   }
 
   return (

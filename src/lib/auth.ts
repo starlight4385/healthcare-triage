@@ -133,38 +133,43 @@ export const getSessionPayload = cache(async (): Promise<SessionPayload | null> 
  * within the same request execute exactly once.
  */
 export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
-  const payload = await getSessionPayload();
-  if (!payload) return null;
+  try {
+    const payload = await getSessionPayload();
+    if (!payload) return null;
 
-  const user = await prisma.user.findUnique({
-    where: { id: payload.sub },
-    include: { facility: true, role: true },
-  });
+    const user = await prisma.user.findUnique({
+      where: { id: payload.sub },
+      include: { facility: true, role: true },
+    });
 
-  if (!user || !user.isActive) return null;
+    if (!user || !user.isActive) return null;
 
-  const stored = parseJsonArray<string>(user.role?.permissionsJson);
-  let capabilities = (
-    stored.length > 0 ? stored : DEFAULT_ROLE_CAPABILITIES[user.roleKey as RoleKey] ?? []
-  ) as Capability[];
+    const stored = parseJsonArray<string>(user.role?.permissionsJson);
+    let capabilities = (
+      stored.length > 0 ? stored : DEFAULT_ROLE_CAPABILITIES[user.roleKey as RoleKey] ?? []
+    ) as Capability[];
 
-  // Health workers are never permitted to change the triage category
-  if (user.roleKey === 'HEALTH_WORKER') {
-    capabilities = capabilities.filter((c) => c !== 'case:change-triage');
+    // Health workers are never permitted to change the triage category
+    if (user.roleKey === 'HEALTH_WORKER') {
+      capabilities = capabilities.filter((c) => c !== 'case:change-triage');
+    }
+
+    return {
+      id: user.id,
+      email: user.email,
+      fullName: user.fullName,
+      roleKey: user.roleKey as RoleKey,
+      facilityId: user.facilityId,
+      facilityName: user.facility?.name ?? null,
+      designation: user.designation,
+      preferredLanguage: user.preferredLanguage,
+      capabilities,
+      isDemoUser: user.isDemoUser,
+    };
+  } catch (error) {
+    console.warn('Unable to query current user session from database:', error);
+    return null;
   }
-
-  return {
-    id: user.id,
-    email: user.email,
-    fullName: user.fullName,
-    roleKey: user.roleKey as RoleKey,
-    facilityId: user.facilityId,
-    facilityName: user.facility?.name ?? null,
-    designation: user.designation,
-    preferredLanguage: user.preferredLanguage,
-    capabilities,
-    isDemoUser: user.isDemoUser,
-  };
 });
 
 export class AuthenticationError extends Error {
