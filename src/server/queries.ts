@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import { prisma } from '@/lib/prisma';
 import { parseJsonArray, parseJsonObject } from '@/lib/json';
 import { ageBand, percent } from '@/lib/utils';
@@ -121,7 +122,7 @@ export async function listCases(filters: CaseListFilters) {
 }
 
 /** Full case workspace payload — everything the case detail page renders. */
-export async function getCaseDetail(caseId: string) {
+export const getCaseDetail = cache(async (caseId: string) => {
   return prisma.case.findUnique({
     where: { id: caseId },
     include: {
@@ -189,12 +190,36 @@ export async function getCaseDetail(caseId: string) {
       },
     },
   });
-}
+});
 
 export type CaseDetail = NonNullable<Awaited<ReturnType<typeof getCaseDetail>>>;
 
+interface ShellCountsData {
+  urgent: number;
+  assigned: number;
+  followUps: number;
+  notifications: number;
+}
+
+const SHELL_COUNTS_TTL_MS = 15_000;
+const shellCountsCache = new Map<string, { data: ShellCountsData; expiresAt: number }>();
+
+export function clearShellCountsCache(userId?: string) {
+  if (userId) {
+    shellCountsCache.delete(userId);
+  } else {
+    shellCountsCache.clear();
+  }
+}
+
 /** Compact count set used by the sidebar badges for every role. */
-export async function getShellCounts(user: AuthUser) {
+export const getShellCounts = cache(async (user: AuthUser): Promise<ShellCountsData> => {
+  const cached = shellCountsCache.get(user.id);
+  const now = Date.now();
+  if (cached && cached.expiresAt > now) {
+    return cached.data;
+  }
+
   const scoped = !user.capabilities.includes('case:read:all');
   const facilityFilter = scoped ? { facilityId: user.facilityId ?? '__none__' } : {};
 
@@ -214,8 +239,10 @@ export async function getShellCounts(user: AuthUser) {
     }),
   ]);
 
-  return { urgent, assigned, followUps, notifications };
-}
+  const result = { urgent, assigned, followUps, notifications };
+  shellCountsCache.set(user.id, { data: result, expiresAt: now + SHELL_COUNTS_TTL_MS });
+  return result;
+});
 
 // ------------------------------------------------------------- dashboards --
 

@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { SignJWT, jwtVerify } from 'jose';
 import bcrypt from 'bcryptjs';
@@ -118,18 +119,20 @@ export async function clearSessionCookie(): Promise<void> {
   store.delete(SESSION_COOKIE);
 }
 
-export async function getSessionPayload(): Promise<SessionPayload | null> {
+export const getSessionPayload = cache(async (): Promise<SessionPayload | null> => {
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value;
   if (!token) return null;
   return verifySessionToken(token);
-}
+});
 
 /**
  * Load the signed-in user with fresh permissions from the database.
  * Returns null when the user was deleted or disabled after the token was issued.
+ * Wrapped in React.cache() so multiple calls in layout, page, and subcomponents
+ * within the same request execute exactly once.
  */
-export async function getCurrentUser(): Promise<AuthUser | null> {
+export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
   const payload = await getSessionPayload();
   if (!payload) return null;
 
@@ -162,7 +165,7 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
     capabilities,
     isDemoUser: user.isDemoUser,
   };
-}
+});
 
 export class AuthenticationError extends Error {
   readonly status = 401;

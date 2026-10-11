@@ -45,7 +45,7 @@ import type { AuditRowView } from '@/components/case/audit-panel';
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const record = await prisma.case.findUnique({ where: { id }, select: { caseCode: true } });
+  const record = await getCaseDetail(id);
   return { title: record ? `${record.caseCode} · Case workspace` : 'Case not found' };
 }
 
