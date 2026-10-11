@@ -444,21 +444,22 @@ export function QuestionAnswer({
             onClick={handleListenTap}
             disabled={!canSpeakThisLanguage}
             title={
-              canSpeakThisLanguage
-                ? 'Listen to this question'
-                : 'This device has no voice for your language — the question is shown as text.'
+              speech.speaking
+                ? 'Stop audio playback'
+                : 'Listen to this question spoken with Gemini AI Voice'
             }
+            className="gap-1.5"
           >
             {speech.speaking ? (
               <>
-                <Volume2 className="animate-pulse" aria-hidden />
+                <Volume2 className="animate-pulse text-primary" aria-hidden />
                 <Square className="size-3" aria-hidden />
                 Stop
               </>
             ) : (
               <>
-                <Volume2 aria-hidden />
-                Listen
+                <Volume2 className="text-primary" aria-hidden />
+                Gemini Voice
               </>
             )}
           </Button>

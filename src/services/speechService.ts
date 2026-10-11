@@ -1,9 +1,10 @@
 import { MistralUnavailableError, isMistralConfigured, mistralInternals } from './mistralService';
 import { isGroqConfigured, transcribeGroqAudio, GroqUnavailableError } from './groqService';
+import { isGeminiConfigured, transcribeGeminiAudio } from './geminiService';
 
 /**
- * SPEECH-TO-TEXT SERVICE (Groq Whisper / Mistral Voxtral)
- * --------------------------------------------------------
+ * SPEECH-TO-TEXT SERVICE (Gemini Multimodal / Groq Whisper / Mistral Voxtral)
+ * ---------------------------------------------------------------------------
  * Voice flow from the spec:
  *   patient speaks → speech-to-text → language detection → translation if
  *   required → structuring → triage summary
@@ -33,7 +34,24 @@ export async function transcribeAudio(
   mimeType: string,
   options: TranscribeOptions = {},
 ): Promise<TranscriptionOutcome> {
-  // Prefer Groq Whisper when configured
+  // 1. Prefer Gemini Audio STT when configured
+  if (isGeminiConfigured()) {
+    try {
+      const outcome = await transcribeGeminiAudio(buffer, mimeType, options);
+      if (outcome && outcome.text.trim()) {
+        return {
+          status: 'SUCCESS',
+          text: outcome.text.trim(),
+          detectedLanguage: outcome.detectedLanguage,
+          model: outcome.model,
+        };
+      }
+    } catch (error) {
+      console.warn('[speechService] Gemini audio transcription attempt failed, falling back:', error);
+    }
+  }
+
+  // 2. Groq Whisper fallback when configured
   if (isGroqConfigured()) {
     try {
       const outcome = await transcribeGroqAudio(buffer, mimeType, options);

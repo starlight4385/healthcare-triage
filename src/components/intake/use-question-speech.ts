@@ -80,11 +80,11 @@ function subscribeToNothing(): () => void {
 }
 
 function isSpeechSupported(): boolean {
-  return typeof window !== 'undefined' && 'speechSynthesis' in window;
+  return typeof window !== 'undefined' && (typeof Audio !== 'undefined' || 'speechSynthesis' in window);
 }
 
 function getServerUnsupported(): boolean {
-  return false;
+  return true;
 }
 
 /**
@@ -136,9 +136,9 @@ export function pickVoice(langCode: string): SpeechSynthesisVoice | null {
   return best;
 }
 
-/** True when the device can actually speak this language out loud. */
+/** True when the application can speak this language out loud via Gemini AI Voice or browser synthesis. */
 export function hasVoiceFor(langCode: string): boolean {
-  return pickVoice(langCode) !== null;
+  return true;
 }
 
 /**
@@ -193,6 +193,7 @@ export function useQuestionSpeech(): QuestionSpeech {
   const [speakingId, setSpeakingId] = React.useState<string | null>(null);
 
   const watchDogRef = React.useRef<number | null>(null);
+  const activeAudioRef = React.useRef<HTMLAudioElement | null>(null);
 
   const clearWatchDog = React.useCallback(() => {
     if (watchDogRef.current !== null) {
@@ -201,12 +202,19 @@ export function useQuestionSpeech(): QuestionSpeech {
     }
   }, []);
 
-  // Cross-instance reset: when another instance starts speaking, this one goes
-  // quiet. The reset itself runs from another speak() call (a click handler or
-  // an autoplay utterance) — never synchronously inside an effect body here.
+  // Cross-instance reset: when another instance starts speaking, this one goes quiet.
   const handleOtherSpeaker = React.useCallback<SpeakerListener>(
     (speaker) => {
       if (speaker === instanceId) return;
+      if (activeAudioRef.current) {
+        try {
+          activeAudioRef.current.pause();
+          activeAudioRef.current.currentTime = 0;
+        } catch {
+          /* paused */
+        }
+        activeAudioRef.current = null;
+      }
       clearWatchDog();
       setSpeaking(false);
       setSpeakingId(null);
@@ -221,23 +229,40 @@ export function useQuestionSpeech(): QuestionSpeech {
     };
   }, [handleOtherSpeaker]);
 
-  // Never leave the engine talking after the component goes away. No state
-  // writes here — the component's state is dying with it.
+  // Clean up audio and engine on unmount
   React.useEffect(() => {
     return () => {
       if (watchDogRef.current !== null) window.clearTimeout(watchDogRef.current);
-      if (isSpeechSupported()) {
+      if (activeAudioRef.current) {
+        try {
+          activeAudioRef.current.pause();
+          activeAudioRef.current.currentTime = 0;
+        } catch {
+          /* paused */
+        }
+        activeAudioRef.current = null;
+      }
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         try {
           window.speechSynthesis.cancel();
         } catch {
-          /* engine already gone */
+          /* cancelled */
         }
       }
     };
   }, []);
 
   const stop = React.useCallback(() => {
-    if (isSpeechSupported()) {
+    if (activeAudioRef.current) {
+      try {
+        activeAudioRef.current.pause();
+        activeAudioRef.current.currentTime = 0;
+      } catch {
+        /* paused */
+      }
+      activeAudioRef.current = null;
+    }
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
         window.speechSynthesis.cancel();
       } catch {
@@ -245,12 +270,7 @@ export function useQuestionSpeech(): QuestionSpeech {
       }
     }
     clearWatchDog();
-    // The channel went quiet: every OTHER hook instance must also drop its
-    // "Speaking…" state (cancel() does not reliably fire onend on engines).
     announceSpeaker(instanceId);
-    // Deferred by a microtask: some engines fire `onend`/`onerror`
-    // synchronously inside cancel(), and state resets must never run during
-    // render or effect cleanup.
     queueMicrotask(() => {
       setSpeaking(false);
       setSpeakingId(null);
@@ -258,61 +278,84 @@ export function useQuestionSpeech(): QuestionSpeech {
   }, [instanceId, clearWatchDog]);
 
   const speak = React.useCallback(
-    (text: string, langCode: string, onDone?: () => void): Promise<void> => {
+    async (text: string, langCode: string, onDone?: () => void): Promise<void> => {
       const trimmed = text.trim();
-      const voice = trimmed ? pickVoice(langCode) : null;
-      if (!trimmed || !voice) {
-        // Graceful degradation: nothing was spoken — the question remains as
-        // text and the caller's flow simply continues.
+      if (!trimmed) {
         onDone?.();
-        return Promise.resolve();
+        return;
       }
 
+      stop();
+      announceSpeaker(instanceId);
+
       const utteranceId = `speech-${(utteranceSeq += 1)}`;
-      const locale =
-        (LANGUAGES as Record<string, { locale?: string } | undefined>)[langCode]?.locale ??
-        voice.lang;
+      setSpeaking(true);
+      setSpeakingId(utteranceId);
 
-      return new Promise<void>((resolve) => {
+      let settled = false;
+      const settle = () => {
+        if (settled) return;
+        settled = true;
+        clearWatchDog();
+        if (activeAudioRef.current) {
+          activeAudioRef.current = null;
+        }
+        setSpeaking(false);
+        setSpeakingId(null);
+        onDone?.();
+      };
+
+      // 1. Try Gemini AI Voice (natural human clinical assistant audio)
+      try {
+        const audioUrl = `/api/ai/speech?text=${encodeURIComponent(trimmed)}&language=${encodeURIComponent(langCode)}`;
+        const audio = new Audio(audioUrl);
+        activeAudioRef.current = audio;
+
+        await new Promise<void>((resolve, reject) => {
+          audio.onended = () => resolve();
+          audio.onerror = (e) => reject(e);
+
+          const maxWait = Math.max(10_000, trimmed.length * 120);
+          watchDogRef.current = window.setTimeout(() => {
+            resolve();
+          }, maxWait);
+
+          audio.play().catch(reject);
+        });
+
+        settle();
+        return;
+      } catch (err) {
+        console.warn('[useQuestionSpeech] Gemini AI Voice stream unavailable, trying browser speech fallback:', err);
+      }
+
+      // 2. Browser SpeechSynthesis Fallback
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        const voice = pickVoice(langCode);
         const synth = window.speechSynthesis;
-        synth.cancel(); // one voice at a time — also silences other cards
-
         const utterance = new SpeechSynthesisUtterance(trimmed);
+        const locale =
+          (LANGUAGES as Record<string, { locale?: string } | undefined>)[langCode]?.locale ??
+          voice?.lang ??
+          'en-US';
+
         utterance.lang = locale;
-        utterance.voice = voice;
-        // Slightly slow: comprehension beats speed on a health questionnaire.
+        if (voice) utterance.voice = voice;
         utterance.rate = 0.95;
         utterance.pitch = 1;
 
-        let settled = false;
-        const settle = () => {
-          if (settled) return;
-          settled = true;
-          clearWatchDog();
-          setSpeaking(false);
-          setSpeakingId(null);
-          onDone?.();
-          resolve();
-        };
-
-        utterance.onstart = () => {
-          setSpeaking(true);
-          setSpeakingId(utteranceId);
-        };
         utterance.onend = settle;
         utterance.onerror = settle;
 
-        // Some engines never fire `onend` (a long-standing Chromium bug when a
-        // voice fails silently). A generous watchdog keeps the UI honest: it
-        // assumes ~8 characters per second, far slower than real speech.
         const budget = Math.max(10_000, trimmed.length * 120);
         watchDogRef.current = window.setTimeout(settle, budget);
 
-        announceSpeaker(instanceId); // reset every OTHER hook instance
         synth.speak(utterance);
-      });
+      } else {
+        settle();
+      }
     },
-    [instanceId, clearWatchDog],
+    [instanceId, clearWatchDog, stop],
   );
 
   return React.useMemo<QuestionSpeech>(

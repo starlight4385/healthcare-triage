@@ -2791,7 +2791,7 @@ function StepCheck({
                     <span className="min-w-0">
                       <span className="block text-sm font-semibold">Read questions aloud</span>
                       <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
-                        Our assistant will read each question out loud.
+                        The assistant will read each question out loud with Gemini AI Voice.
                       </span>
                     </span>
                   </label>

@@ -10,6 +10,10 @@ import {
   type CaseInput,
 } from '@/services/mistralService';
 import { isLocalAiConfigured } from '@/services/localAiService';
+import {
+  isGeminiConfigured,
+  generateGeminiFollowUpQuestions,
+} from '@/services/geminiService';
 
 const generateQuestionsSchema = z.object({
   narrative: z.string().default(''),
@@ -30,7 +34,7 @@ export const POST = withApi(async (request: Request) => {
   const raw = await request.json().catch(() => ({}));
   const body = generateQuestionsSchema.parse(raw);
 
-  if (!isLocalAiConfigured() && !isMistralConfigured()) {
+  if (!isGeminiConfigured() && !isLocalAiConfigured() && !isMistralConfigured()) {
     throw new MistralUnavailableError(
       'NOT_CONFIGURED',
       'AI-assisted question generation is currently unavailable.',
@@ -53,13 +57,49 @@ export const POST = withApi(async (request: Request) => {
     urgencySignals: [],
   };
 
+  const existingSet = new Set(body.existingQuestions.map((q) => q.trim().toLowerCase()));
+
+  // 1. Prefer Gemini question generation
+  if (isGeminiConfigured()) {
+    try {
+      const geminiRes = await generateGeminiFollowUpQuestions(caseInput, {
+        language: body.preferredLanguage,
+        avoidQuestions: body.existingQuestions,
+        existingAnswers: body.existingAnswers,
+      });
+
+      if (geminiRes && geminiRes.questions.length > 0) {
+        const fresh = geminiRes.questions
+          .filter((q) => {
+            const trimmed = q.question.trim();
+            return trimmed.length > 0 && !existingSet.has(trimmed.toLowerCase());
+          })
+          .slice(0, 3)
+          .map((q) => ({
+            id: randomUUID(),
+            question: q.question,
+            questionEn: q.questionEn ?? null,
+            language: body.preferredLanguage,
+            targetRole: q.targetRole ?? 'PATIENT',
+            status: 'PENDING',
+            answer: null,
+          }));
+
+        if (fresh.length > 0) {
+          return ok({ questions: fresh, model: geminiRes.model });
+        }
+      }
+    } catch (error) {
+      console.warn('[generate-questions] Gemini question generation failed, falling back:', error);
+    }
+  }
+
+  // 2. Mistral fallback
   const result = await generateFollowUpQuestions(caseInput, {
     language: body.preferredLanguage,
     avoidQuestions: body.existingQuestions,
     existingAnswers: body.existingAnswers,
   });
-
-  const existingSet = new Set(body.existingQuestions.map((q) => q.trim().toLowerCase()));
 
   const fresh = result.data.followUpQuestions
     .filter((q) => {
