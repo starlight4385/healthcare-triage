@@ -61,6 +61,7 @@ export const NAV_BY_ROLE: Record<RoleKey, NavSection[]> = {
       items: [
         DASHBOARD,
         { label: 'New Case', href: '/cases/new', iconKey: 'plus', requires: ['case:create'] },
+        { label: 'Voice Intake', href: '/cases/new?mode=voice', iconKey: 'mic', requires: ['case:create'] },
         {
           label: 'Triage Queue',
           href: '/cases',

@@ -18,7 +18,13 @@ import type { FacilityOption } from '@/components/case/use-case-action';
  * again on submit. Rendering is presentation, the API is the boundary.
  */
 
-export default async function NewCasePage() {
+export default async function NewCasePage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ mode?: string }>;
+}) {
+  const params = searchParams ? await searchParams : undefined;
+  const initialMode = params?.mode === 'voice' ? 'voice' : 'form';
   const user = await getCurrentUser();
   if (!user) redirect('/login');
 
@@ -71,6 +77,7 @@ export default async function NewCasePage() {
         facilities={facilities}
         mayChooseFacility={mayChooseFacility}
         defaultLanguage={user.preferredLanguage}
+        initialMode={initialMode}
       />
     </div>
   );

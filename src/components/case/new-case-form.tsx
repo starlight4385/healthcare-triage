@@ -2,7 +2,17 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { AlertTriangle, Mic, Paperclip, Square, Trash2 } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
+  FileText,
+  Mic,
+  Paperclip,
+  Sparkles,
+  Square,
+  Trash2,
+} from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, Panel } from '@/components/ui/card';
@@ -10,6 +20,7 @@ import { Input, Label, Select, Textarea, Field, Checkbox } from '@/components/ui
 import { Alert, AiUnavailableNotice } from '@/components/ui/feedback';
 import { useToast } from '@/components/ui/toast';
 import { useCaseAction, type FacilityOption } from '@/components/case/use-case-action';
+import { VoiceIntakeAssistant } from '@/components/intake/voice-intake-assistant';
 import {
   ALLOWED_UPLOAD_MIME,
   REPORT_KINDS,
@@ -20,7 +31,7 @@ import {
   MAX_UPLOAD_BYTES,
   type RoleKey,
 } from '@/lib/constants';
-import { formatBytes } from '@/lib/utils';
+import { cn, formatBytes } from '@/lib/utils';
 
 /**
  * STAFF-FACING INTAKE
@@ -81,6 +92,7 @@ export function NewCaseForm({
   facilities,
   mayChooseFacility,
   defaultLanguage,
+  initialMode = 'form',
 }: {
   staffName: string;
   staffRoleKey: RoleKey;
@@ -89,10 +101,13 @@ export function NewCaseForm({
   facilities: FacilityOption[];
   mayChooseFacility: boolean;
   defaultLanguage: string;
+  initialMode?: 'form' | 'voice';
 }) {
   const router = useRouter();
   const { toast } = useToast();
   const { run, isPending } = useCaseAction();
+
+  const [entryMode, setEntryMode] = React.useState<'form' | 'voice'>(initialMode);
 
   const [fullName, setFullName] = React.useState('');
   const [age, setAge] = React.useState('');
@@ -350,7 +365,182 @@ export function NewCaseForm({
         They are not diagnoses, and this prototype never prescribes or recommends treatment.
       </Alert>
 
-      <Card>
+      {/* -------------------- VOICE MODE NAVIGATION BAR -------------------- */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-2xl border border-primary/25 bg-primary/5 p-2 shadow-xs">
+        <div className="flex flex-1 items-center gap-1.5 bg-background/85 p-1 rounded-xl border border-border/60">
+          <button
+            type="button"
+            onClick={() => setEntryMode('form')}
+            className={cn(
+              'flex flex-1 items-center justify-center gap-2 rounded-lg py-2.5 px-3 text-xs sm:text-sm font-semibold transition-all cursor-pointer',
+              entryMode === 'form'
+                ? 'bg-background text-foreground shadow-xs border border-border/80'
+                : 'text-muted-foreground hover:text-foreground hover:bg-muted/40',
+            )}
+          >
+            <FileText className="size-4" />
+            <span>📝 Standard Form</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setEntryMode('voice')}
+            className={cn(
+              'flex flex-1 items-center justify-center gap-2 rounded-lg py-2.5 px-3 text-xs sm:text-sm font-semibold transition-all cursor-pointer',
+              entryMode === 'voice'
+                ? 'bg-primary text-primary-foreground shadow-xs font-bold'
+                : 'text-primary hover:bg-primary/10 font-bold',
+            )}
+          >
+            <Mic className={cn('size-4', entryMode === 'voice' ? 'animate-pulse' : '')} />
+            <span>🎙️ AI Voice Intake (Gemini Assistant)</span>
+            <span className="rounded-full bg-primary-foreground/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider">
+              Live
+            </span>
+          </button>
+        </div>
+      </div>
+
+      {entryMode === 'voice' ? (
+        <div className="space-y-4">
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base flex items-center justify-between">
+                <span>Patient Identification &amp; Language</span>
+                <span className="text-xs font-normal text-muted-foreground">Required for case creation</span>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="grid gap-3 sm:grid-cols-2">
+              <Field
+                label="Patient name"
+                htmlFor="voice-fullName"
+                required
+                error={errorFor('patient.fullName')}
+              >
+                <Input
+                  id="voice-fullName"
+                  value={fullName}
+                  onChange={(event) => setFullName(event.target.value)}
+                  placeholder="e.g. Ramesh Kumar"
+                  autoComplete="off"
+                />
+              </Field>
+
+              <Field
+                label="Phone number"
+                htmlFor="voice-phone"
+                required
+                error={errorFor('patient.phone')}
+              >
+                <Input
+                  id="voice-phone"
+                  value={phone}
+                  onChange={(event) => setPhone(event.target.value)}
+                  inputMode="tel"
+                  placeholder="e.g. 9876543210"
+                />
+              </Field>
+
+              <Field
+                label="Preferred language"
+                htmlFor="voice-preferredLanguage"
+                hint="Language spoken by the patient and AI assistant."
+              >
+                <Select
+                  id="voice-preferredLanguage"
+                  value={preferredLanguage}
+                  onChange={(event) => setPreferredLanguage(event.target.value)}
+                >
+                  {LANGUAGE_CODES.map((code) => (
+                    <option key={code} value={code}>
+                      {languageLabel(code)} — {languageLabel(code, true)}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+
+              {mayChooseFacility ? (
+                <Field
+                  label="Facility"
+                  htmlFor="voice-facilityId"
+                  required
+                  error={errorFor('facilityId')}
+                >
+                  <Select
+                    id="voice-facilityId"
+                    value={facilityId}
+                    onChange={(event) => setFacilityId(event.target.value)}
+                  >
+                    <option value="">Select a facility</option>
+                    {facilities.map((facility) => (
+                      <option key={facility.id} value={facility.id}>
+                        {facility.name}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              ) : (
+                <Field label="Facility">
+                  <Input value={defaultFacilityName ?? 'No facility linked'} readOnly />
+                </Field>
+              )}
+            </CardContent>
+          </Card>
+
+          <VoiceIntakeAssistant
+            language={preferredLanguage}
+            patientName={fullName}
+            initialNarrative={narrative}
+            onSyncData={({ chiefComplaint: chief, narrative: narr }) => {
+              if (chief) setChiefComplaint(chief);
+              if (narr) setNarrative(narr);
+            }}
+          />
+
+          <Card className="border-primary/20 bg-primary/[0.03]">
+            <CardContent className="space-y-4 pt-4">
+              <label className="flex items-start gap-3 cursor-pointer">
+                <Checkbox
+                  checked={consentGiven}
+                  onChange={(e) => setConsentGiven(e.target.checked)}
+                  className="mt-0.5"
+                />
+                <span className="text-xs leading-relaxed text-muted-foreground">
+                  <strong className="text-foreground">Patient consent captured:</strong> The patient agreed that the recorded symptoms and AI-assisted summary will be used for triage review by the healthcare team.
+                </span>
+              </label>
+
+              {errorFor('consent.given') ? (
+                <p className="text-xs text-[var(--destructive)]">{errorFor('consent.given')}</p>
+              ) : null}
+
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 border-t border-border/60">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setEntryMode('form')}
+                  className="w-full sm:w-auto gap-2"
+                >
+                  <span>Review full form fields</span>
+                  <ArrowRight className="size-4" />
+                </Button>
+
+                <Button
+                  type="submit"
+                  size="lg"
+                  loading={busy}
+                  className="w-full sm:w-auto gap-2 px-6"
+                >
+                  <CheckCircle2 className="size-4" />
+                  <span>Create case with voice intake</span>
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      ) : (
+        <>
+          <Card>
         <CardHeader>
           <CardTitle>Patient</CardTitle>
         </CardHeader>
@@ -716,6 +906,8 @@ export function NewCaseForm({
           ) : null}
         </div>
       </Panel>
+        </>
+      )}
 
       <div className="no-print glass sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 p-3.5 shadow-lg">
         <p className="max-w-xl text-[11px] leading-relaxed text-muted-foreground">
