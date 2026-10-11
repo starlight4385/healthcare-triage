@@ -38,6 +38,7 @@ import { AiGeneratedChip } from '@/components/ui/domain-badges';
 import { useToast } from '@/components/ui/toast';
 import { cn, formatBytes } from '@/lib/utils';
 import { QuestionAnswer } from './question-answer';
+import { VoiceIntakeAssistant } from './voice-intake-assistant';
 import { hasVoiceFor, useQuestionSpeech } from './use-question-speech';
 import {
   AI_UNAVAILABLE_MESSAGE,
@@ -1557,6 +1558,8 @@ export function IntakeWizard({ signedInName }: { signedInName: string | null }) 
           aiNotice={aiNotice}
           formError={formError}
           caseCode={caseCode}
+          language={language}
+          patientName={fullName}
           onMicTap={handleMicTap}
           onStop={stopEverything}
           onNext={handleProblemContinue}
@@ -2349,6 +2352,8 @@ interface StepProblemProps {
   aiNotice: string | null;
   formError: string | null;
   caseCode: string | null;
+  language: string;
+  patientName?: string;
   onMicTap: () => void;
   onStop: () => void;
   onNext: () => void;
@@ -2356,10 +2361,12 @@ interface StepProblemProps {
 }
 
 function StepProblem(props: StepProblemProps) {
+  const [mode, setMode] = React.useState<'voice-assistant' | 'manual'>('voice-assistant');
+
   return (
     <StepShell
       title="What is the problem?"
-      intro="Describe it in your own words, in your own language. Speak or type — both work now. There is no wrong way to say it."
+      intro="Describe it in your own words. Use our interactive Gemini AI Voice Assistant or type manually — both extract clinical details for the triage team."
       footer={
         <>
           {props.formError ? (
@@ -2382,142 +2389,199 @@ function StepProblem(props: StepProblemProps) {
         </>
       }
     >
-      <Field
-        label="Tell us what is happening"
-        htmlFor="intake-narrative"
-        required
-        error={props.narrativeError}
-        hint="For example: how long, how bad, what makes it worse."
-      >
-        <Textarea
-          id="intake-narrative"
-          className="min-h-40 text-base leading-relaxed"
-          value={props.narrative}
-          maxLength={8000}
-          onChange={(event) => props.setNarrative(event.target.value)}
-          aria-invalid={Boolean(props.narrativeError)}
-          placeholder="Write or speak here…"
-        />
-      </Field>
+      {/* Mode Switcher */}
+      <div className="flex rounded-xl border border-border/80 bg-muted/40 p-1 mb-2">
+        <button
+          type="button"
+          onClick={() => setMode('voice-assistant')}
+          className={cn(
+            'flex flex-1 items-center justify-center gap-2 rounded-lg py-2.5 text-xs sm:text-sm font-semibold transition-all cursor-pointer',
+            mode === 'voice-assistant'
+              ? 'bg-background text-foreground shadow-xs border border-border/40'
+              : 'text-muted-foreground hover:text-foreground',
+          )}
+        >
+          <Mic className="size-4 text-primary" />
+          <span>🎙️ AI Voice Intake Assistant</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setMode('manual')}
+          className={cn(
+            'flex flex-1 items-center justify-center gap-2 rounded-lg py-2.5 text-xs sm:text-sm font-semibold transition-all cursor-pointer',
+            mode === 'manual'
+              ? 'bg-background text-foreground shadow-xs border border-border/40'
+              : 'text-muted-foreground hover:text-foreground',
+          )}
+        >
+          <FileText className="size-4" />
+          <span>📝 Manual Notes &amp; Dictation</span>
+        </button>
+      </div>
 
-      {/* ---------------------------------------------------------- voice */}
-      {props.voiceSupport === 'unsupported' ? (
-        <Alert tone="info" title="Speaking is not available on this device">
-          You can type your answer above — typing works just as well, and a health worker can also
-          write down what you say.
-        </Alert>
-      ) : (
-        <section className="space-y-3 rounded-2xl border border-card-border bg-muted/40 p-4">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Mic className="size-4 text-muted-foreground" aria-hidden />
-              <p className="text-[0.9375rem] font-medium">Speak instead of typing</p>
-            </div>
-            {props.voiceSupport === 'checking' ? (
-              <Badge variant="outline">Checking…</Badge>
-            ) : null}
-          </div>
+      {mode === 'voice-assistant' ? (
+        <div className="space-y-4">
+          <VoiceIntakeAssistant
+            language={props.language}
+            patientName={props.patientName}
+            initialNarrative={props.narrative}
+            onSyncData={({ chiefComplaint, narrative }) => {
+              if (chiefComplaint) props.setChiefComplaint(chiefComplaint);
+              if (narrative) props.setNarrative(narrative);
+            }}
+          />
 
-          {props.recording ? (
-            <div className="space-y-3">
-              <div className={cn('flex items-center gap-2 text-sm font-semibold', TONE_CLASSES.urgent.text)}>
-                <span
-                  className={cn('size-2.5 animate-pulse rounded-full', TONE_CLASSES.urgent.dot)}
-                  aria-hidden
-                />
-                Recording… {props.elapsedSeconds}s
-              </div>
-              <Button
-                type="button"
-                size="xl"
-                variant="destructive"
-                className="w-full"
-                onClick={props.onStop}
-              >
-                <Square className="size-5" aria-hidden />
-                Stop and add my words
-              </Button>
-            </div>
-          ) : (
-            <Button
+          <div className="flex items-center justify-between rounded-xl bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+            <span>Prefer writing a manual description?</span>
+            <button
               type="button"
-              size="xl"
-              variant="outline"
-              className="w-full"
-              onClick={props.onMicTap}
-              loading={props.transcribing}
-              disabled={props.voiceSupport !== 'supported'}
+              onClick={() => setMode('manual')}
+              className="font-semibold text-primary underline underline-offset-2 hover:opacity-80 cursor-pointer"
             >
-              {props.transcribing ? (
-                'Turning your words into text…'
+              Switch to manual text box
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <Field
+            label="Tell us what is happening"
+            htmlFor="intake-narrative"
+            required
+            error={props.narrativeError}
+            hint="For example: how long, how bad, what makes it worse."
+          >
+            <Textarea
+              id="intake-narrative"
+              className="min-h-40 text-base leading-relaxed"
+              value={props.narrative}
+              maxLength={8000}
+              onChange={(event) => props.setNarrative(event.target.value)}
+              aria-invalid={Boolean(props.narrativeError)}
+              placeholder="Write or speak here…"
+            />
+          </Field>
+
+          {/* ---------------------------------------------------------- voice */}
+          {props.voiceSupport === 'unsupported' ? (
+            <Alert tone="info" title="Speaking is not available on this device">
+              You can type your answer above — typing works just as well, and a health worker can also
+              write down what you say.
+            </Alert>
+          ) : (
+            <section className="space-y-3 rounded-2xl border border-card-border bg-muted/40 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Mic className="size-4 text-muted-foreground" aria-hidden />
+                  <p className="text-[0.9375rem] font-medium">Speak instead of typing</p>
+                </div>
+                {props.voiceSupport === 'checking' ? (
+                  <Badge variant="outline">Checking…</Badge>
+                ) : null}
+              </div>
+
+              {props.recording ? (
+                <div className="space-y-3">
+                  <div className={cn('flex items-center gap-2 text-sm font-semibold', TONE_CLASSES.urgent.text)}>
+                    <span
+                      className={cn('size-2.5 animate-pulse rounded-full', TONE_CLASSES.urgent.dot)}
+                      aria-hidden
+                    />
+                    Recording… {props.elapsedSeconds}s
+                  </div>
+                  <Button
+                    type="button"
+                    size="xl"
+                    variant="destructive"
+                    className="w-full"
+                    onClick={props.onStop}
+                  >
+                    <Square className="size-5" aria-hidden />
+                    Stop and add my words
+                  </Button>
+                </div>
               ) : (
-                <>
-                  <Mic className="size-5" aria-hidden />
-                  Press to speak
-                </>
+                <Button
+                  type="button"
+                  size="xl"
+                  variant="outline"
+                  className="w-full"
+                  onClick={props.onMicTap}
+                  loading={props.transcribing}
+                  disabled={props.voiceSupport !== 'supported'}
+                >
+                  {props.transcribing ? (
+                    'Turning your words into text…'
+                  ) : (
+                    <>
+                      <Mic className="size-5" aria-hidden />
+                      Press to speak
+                    </>
+                  )}
+                </Button>
               )}
-            </Button>
+
+              {props.aiNotice ? <Alert tone="warning" title={props.aiNotice} /> : null}
+              {props.voiceError ? (
+                <Alert tone="warning" title="Microphone">
+                  {props.voiceError}
+                </Alert>
+              ) : null}
+
+              {props.transcripts.length > 0 ? (
+                <div className="space-y-2">
+                  {props.transcripts.map((entry, index) => (
+                    <div
+                      key={index}
+                      className="rounded-xl border border-violet-200/80 bg-violet-50/50 p-3.5 dark:border-violet-500/25 dark:bg-violet-500/[0.08]"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-violet-900 dark:text-violet-200">
+                          Original transcription — {describeDetectedLanguage(entry.detectedLanguage)}
+                        </span>
+                        <AiGeneratedChip label="AI-assisted — unverified" />
+                      </div>
+                      <p className="mt-2 text-sm leading-relaxed">{entry.text}</p>
+                      <p className="mt-1.5 text-[11px] text-muted-foreground">
+                        Added to your description above. You can edit it, or add more.
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </section>
           )}
 
-          {props.aiNotice ? <Alert tone="warning" title={props.aiNotice} /> : null}
-          {props.voiceError ? (
-            <Alert tone="warning" title="Microphone">
-              {props.voiceError}
-            </Alert>
+          {props.voiceSupport === 'unsupported' ? (
+            <p className="text-xs text-muted-foreground">
+              <MicOff className="mr-1 inline size-3" aria-hidden />
+              Typing is always available.
+            </p>
           ) : null}
 
-          {props.transcripts.length > 0 ? (
-            <div className="space-y-2">
-              {props.transcripts.map((entry, index) => (
-                <div
-                  key={index}
-                  className="rounded-xl border border-violet-200/80 bg-violet-50/50 p-3.5 dark:border-violet-500/25 dark:bg-violet-500/[0.08]"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-violet-900 dark:text-violet-200">
-                      Original transcription — {describeDetectedLanguage(entry.detectedLanguage)}
-                    </span>
-                    <AiGeneratedChip label="AI-assisted — unverified" />
-                  </div>
-                  <p className="mt-2 text-sm leading-relaxed">{entry.text}</p>
-                  <p className="mt-1.5 text-[11px] text-muted-foreground">
-                    Added to your description above. You can edit it, or add more.
-                  </p>
-                </div>
-              ))}
-            </div>
+          <Field
+            label="In one line, what is the main problem? (optional)"
+            htmlFor="intake-chief"
+            hint="For example: fever and cough for three days."
+          >
+            <Input
+              id="intake-chief"
+              className={bigField}
+              value={props.chiefComplaint}
+              maxLength={300}
+              onChange={(event) => props.setChiefComplaint(event.target.value)}
+              placeholder="The main problem, in one line"
+            />
+          </Field>
+
+          {props.caseCode ? (
+            <p className="text-xs text-muted-foreground">
+              Your case <span className="font-mono font-semibold text-foreground">{props.caseCode}</span>{' '}
+              is already saved — these words are added to it.
+            </p>
           ) : null}
-        </section>
+        </div>
       )}
-
-      {props.voiceSupport === 'unsupported' ? (
-        <p className="text-xs text-muted-foreground">
-          <MicOff className="mr-1 inline size-3" aria-hidden />
-          Typing is always available.
-        </p>
-      ) : null}
-
-      <Field
-        label="In one line, what is the main problem? (optional)"
-        htmlFor="intake-chief"
-        hint="For example: fever and cough for three days."
-      >
-        <Input
-          id="intake-chief"
-          className={bigField}
-          value={props.chiefComplaint}
-          maxLength={300}
-          onChange={(event) => props.setChiefComplaint(event.target.value)}
-          placeholder="The main problem, in one line"
-        />
-      </Field>
-
-      {props.caseCode ? (
-        <p className="text-xs text-muted-foreground">
-          Your case <span className="font-mono font-semibold text-foreground">{props.caseCode}</span>{' '}
-          is already saved — these words are added to it.
-        </p>
-      ) : null}
     </StepShell>
   );
 }

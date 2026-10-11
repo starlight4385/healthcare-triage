@@ -470,3 +470,260 @@ CRITICAL CLINICAL RULES:
     return null;
   }
 }
+
+// ============================================================================
+// CONVERSATIONAL VOICE INTAKE AGENT (TRIAGE VOICE LOOP)
+// ============================================================================
+
+export const VOICE_INTAKE_REQUIRED_FIELDS = [
+  'chief_complaint',
+  'symptom_onset',
+  'symptom_duration',
+  'severity',
+  'prior_conditions',
+  'current_medications',
+  'allergies',
+] as const;
+
+export type VoiceIntakeField = (typeof VOICE_INTAKE_REQUIRED_FIELDS)[number];
+
+export const VOICE_INTAKE_FIELD_LABELS: Record<VoiceIntakeField, string> = {
+  chief_complaint: 'Chief Complaint',
+  symptom_onset: 'Onset (When it started)',
+  symptom_duration: 'Duration',
+  severity: 'Severity / Pain scale',
+  prior_conditions: 'Prior conditions',
+  current_medications: 'Current medications',
+  allergies: 'Allergies',
+};
+
+export interface VoiceIntakeTurnInput {
+  action?: 'start' | 'turn';
+  audioBuffer?: Buffer;
+  audioMimeType?: string;
+  patientText?: string;
+  language?: string;
+  collected?: Partial<Record<VoiceIntakeField, string>>;
+  history?: Array<{ role: 'user' | 'assistant'; content: string }>;
+  extractedFromDocs?: Record<string, string>;
+  patientName?: string;
+}
+
+export interface VoiceIntakeTurnResult {
+  patientText: string | null;
+  agentText: string;
+  audioBase64: string | null;
+  mimeType: string;
+  collected: Record<VoiceIntakeField, string>;
+  missing: VoiceIntakeField[];
+  complete: boolean;
+  model: string;
+}
+
+/**
+ * Executes one turn of the conversational voice intake agent.
+ * Powered by Gemini 3.8 Flash for extraction & reasoning, and Gemini 3.8 Flash TTS for voice generation.
+ */
+export async function processVoiceIntakeTurn(
+  input: VoiceIntakeTurnInput,
+): Promise<VoiceIntakeTurnResult | null> {
+  if (!isGeminiConfigured()) return null;
+
+  const ai = new GoogleGenAI({ apiKey: CONFIG.apiKey });
+  const modelName = CONFIG.model || 'gemini-3.8-flash';
+  const targetLanguage = input.language || 'en';
+
+  const collected: Record<VoiceIntakeField, string> = {
+    chief_complaint: '',
+    symptom_onset: '',
+    symptom_duration: '',
+    severity: '',
+    prior_conditions: '',
+    current_medications: '',
+    allergies: '',
+    ...(input.collected || {}),
+  };
+
+  // Seed any pre-extracted fields from uploaded documents
+  if (input.extractedFromDocs) {
+    for (const key of VOICE_INTAKE_REQUIRED_FIELDS) {
+      if (!collected[key] && input.extractedFromDocs[key]) {
+        collected[key] = input.extractedFromDocs[key];
+      }
+    }
+  }
+
+  const getMissing = () =>
+    VOICE_INTAKE_REQUIRED_FIELDS.filter((f) => !collected[f] || collected[f].trim() === '');
+
+  // 1. Transcribe audio if provided
+  let patientText = input.patientText?.trim() || null;
+  if (!patientText && input.audioBuffer && input.audioBuffer.length > 0) {
+    const transcription = await transcribeGeminiAudio(
+      input.audioBuffer,
+      input.audioMimeType || 'audio/webm',
+      { language: targetLanguage },
+    );
+    if (transcription?.text) {
+      patientText = transcription.text.trim();
+    }
+  }
+
+  // 2. Handle Opening Turn ('start')
+  if (input.action === 'start' || (!patientText && (!input.history || input.history.length === 0))) {
+    const missing = getMissing();
+    const prompt = `You are a warm, compassionate medical intake assistant named Novum Voice Assistant.
+The patient is beginning their intake triage consultation.
+Language: "${targetLanguage}" (e.g. Hindi if hi, Odia if or, Bengali if bn, English if en).
+
+TASK:
+Greet the patient gently in ${targetLanguage} and ask the very first opening question to find out what problem or primary symptom brought them in today.
+Keep it under 25 words. Do not diagnose. Be clear, warm, and natural. Return ONLY plain text.`;
+
+    try {
+      const resp = await ai.models.generateContent({
+        model: modelName,
+        contents: prompt,
+        config: { temperature: 0.3 },
+      });
+      const agentText =
+        resp.text?.trim() ||
+        (targetLanguage === 'hi'
+          ? 'नमस्ते। मैं नोवम हेल्थकेयर सहायक हूँ। आज आपको क्या परेशानी या लक्षण महसूस हो रहे हैं?'
+          : 'Hello, I am your Novum healthcare intake assistant. What main problem or symptoms brought you in today?');
+
+      const speech = await generateGeminiSpeech(agentText, {
+        voiceName: 'Aoede',
+        language: targetLanguage,
+      });
+
+      return {
+        patientText: null,
+        agentText,
+        audioBase64: speech?.audioBase64 || null,
+        mimeType: speech?.mimeType || 'audio/wav',
+        collected,
+        missing,
+        complete: missing.length === 0,
+        model: modelName,
+      };
+    } catch (err) {
+      console.error('[geminiService] Voice intake start failed:', err);
+      return null;
+    }
+  }
+
+  // 3. Conversational Turn: Extract updates and formulate next question
+  const currentMissing = getMissing();
+  const historySnippet = (input.history || [])
+    .slice(-6)
+    .map((h) => `${h.role === 'user' ? 'Patient' : 'Assistant'}: ${h.content}`)
+    .join('\n');
+
+  const extractionPrompt = `You are an AI medical intake assistant conducting a conversational triage interview.
+Language: "${targetLanguage}".
+Current intake form fields:
+${JSON.stringify(collected, null, 2)}
+
+Fields still missing:
+${currentMissing.length > 0 ? currentMissing.join(', ') : 'None'}
+
+Conversation context:
+${historySnippet || '(Beginning of conversation)'}
+
+Patient's latest response:
+"${patientText ?? ''}"
+
+RULES:
+1. Extract any newly answered information from the patient's reply that corresponds to the missing fields:
+   - "chief_complaint": Primary symptom/issue (e.g. "Severe stomach pain and nausea")
+   - "symptom_onset": When it began (e.g. "Yesterday evening", "3 days ago")
+   - "symptom_duration": How long it has lasted or frequency (e.g. "Continuous for 24 hours", "Intermittent")
+   - "severity": Pain or distress intensity (e.g. "7 out of 10", "Mild", "Severe, cannot sleep")
+   - "prior_conditions": Existing medical history like diabetes, BP, asthma (or "None")
+   - "current_medications": Current pills/medicines taken (or "None")
+   - "allergies": Known drug or food allergies (or "None known")
+2. If the patient asked something unrelated, politely decline and gently steer back to their health intake.
+3. Formulate the NEXT SINGLE question in "${targetLanguage}".
+   - Ask about ONE of the remaining missing fields.
+   - If ALL required fields are now collected, provide a warm completion closing statement acknowledging that all intake information is noted for the doctor.
+   - Keep the question empathetic, clear, and under 25 words.
+   - Do NOT diagnose and do NOT suggest medications or treatments.
+4. Output ONLY valid JSON:
+{
+  "updates": {
+    "field_name": "extracted concise string or null if not answered"
+  },
+  "nextQuestion": "The next concise question or closing statement in ${targetLanguage}"
+}`;
+
+  try {
+    const turnResp = await ai.models.generateContent({
+      model: modelName,
+      contents: extractionPrompt,
+      config: {
+        responseMimeType: 'application/json',
+        temperature: 0.2,
+      },
+    });
+
+    const parsed = JSON.parse(turnResp.text?.trim() || '{}') as {
+      updates?: Record<string, string | null>;
+      nextQuestion?: string;
+    };
+
+    // Apply updates
+    if (parsed.updates) {
+      for (const [key, val] of Object.entries(parsed.updates)) {
+        if (
+          VOICE_INTAKE_REQUIRED_FIELDS.includes(key as VoiceIntakeField) &&
+          typeof val === 'string' &&
+          val.trim().length > 0 &&
+          val.toLowerCase() !== 'null'
+        ) {
+          collected[key as VoiceIntakeField] = val.trim();
+        }
+      }
+    }
+
+    const updatedMissing = getMissing();
+    const isComplete = updatedMissing.length === 0;
+
+    let agentText = parsed.nextQuestion?.trim() || '';
+    if (!agentText) {
+      if (isComplete) {
+        agentText =
+          targetLanguage === 'hi'
+          ? 'धन्यवाद! आपकी प्राथमिक जानकारी दर्ज कर ली गई है। कृपया डॉक्टर की समीक्षा के लिए आगे बढ़ें।'
+          : 'Thank you! All required intake details have been noted. Please proceed to review your symptoms.';
+      } else {
+        const nextTarget = updatedMissing[0];
+        const label = VOICE_INTAKE_FIELD_LABELS[nextTarget];
+        agentText =
+          targetLanguage === 'hi'
+            ? `कृपया मुझे बताएं: ${label}?`
+            : `Could you please tell me about your ${label}?`;
+      }
+    }
+
+    // Generate natural Gemini voice speech for the agent's turn
+    const speech = await generateGeminiSpeech(agentText, {
+      voiceName: 'Aoede',
+      language: targetLanguage,
+    });
+
+    return {
+      patientText,
+      agentText,
+      audioBase64: speech?.audioBase64 || null,
+      mimeType: speech?.mimeType || 'audio/wav',
+      collected,
+      missing: updatedMissing,
+      complete: isComplete,
+      model: modelName,
+    };
+  } catch (err) {
+    console.error('[geminiService] Voice intake turn processing failed:', err);
+    return null;
+  }
+}
