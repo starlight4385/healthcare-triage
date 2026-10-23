@@ -53,22 +53,25 @@ async function nextCode(
   // Allocate from the HIGHEST existing number, never the row count: deleting a
   // record makes the two disagree, and a count-based code then collides with an
   // existing one (P2002 on caseCode/patientCode — seen as a 500 on submit).
-  const rows =
+  const topRow =
     kind === 'case'
-      ? await tx.case.findMany({
+      ? await tx.case.findFirst({
           where: { caseCode: { startsWith: prefix } },
+          orderBy: { caseCode: 'desc' },
           select: { caseCode: true },
         })
-      : await tx.patient.findMany({
+      : await tx.patient.findFirst({
           where: { patientCode: { startsWith: prefix } },
+          orderBy: { patientCode: 'desc' },
           select: { patientCode: true },
         });
 
-  const highest = rows.reduce((max, row) => {
-    const value = 'caseCode' in row ? row.caseCode : row.patientCode;
-    const suffix = Number.parseInt(value.slice(prefix.length), 10);
-    return Number.isFinite(suffix) && suffix > max ? suffix : max;
-  }, 0);
+  let highest = 0;
+  if (topRow) {
+    const val = 'caseCode' in topRow ? topRow.caseCode : topRow.patientCode;
+    const suffix = Number.parseInt(val.slice(prefix.length), 10);
+    if (Number.isFinite(suffix)) highest = suffix;
+  }
 
   return `${prefix}${String(highest + 1).padStart(4, '0')}`;
 }
@@ -249,7 +252,7 @@ export const POST = withApi(async (request: Request) => {
     });
 
     return { caseRecord: createdCase, patientName: fullName };
-  });
+  }, { maxWait: 15000, timeout: 30000 });
 
   // Parallelize audits for maximum creation speed
   await Promise.all([

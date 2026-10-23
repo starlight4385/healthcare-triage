@@ -125,7 +125,7 @@ Return ONLY JSON in this format:
     });
 
     const timeoutPromise = new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error('Gemini call timed out')), 6000),
+      setTimeout(() => reject(new Error('Gemini call timed out')), 2500),
     );
 
     const response = await Promise.race([generatePromise, timeoutPromise]);
@@ -163,7 +163,15 @@ Return ONLY JSON in this format:
       model: CONFIG.model,
     };
   } catch (error) {
-    console.error('Gemini triage color estimation failed:', error);
+    console.warn('[geminiService] Gemini triage color estimation failed, using fast Groq fallback:', error);
+    try {
+      const { isGroqConfigured, suggestTriageColorGroq } = await import('./groqService');
+      if (isGroqConfigured()) {
+        return await suggestTriageColorGroq(input, options);
+      }
+    } catch (fallbackErr) {
+      console.warn('[geminiService] Groq triage color fallback failed:', fallbackErr);
+    }
     return null;
   }
 }
@@ -206,7 +214,7 @@ export async function runGeminiDocumentOcr(
     });
 
     const timeoutPromise = new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error('Gemini OCR timed out')), 25000),
+      setTimeout(() => reject(new Error('Gemini OCR timed out')), 4500),
     );
 
     const response = await Promise.race([generatePromise, timeoutPromise]);

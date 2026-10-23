@@ -2,6 +2,7 @@ import 'server-only';
 
 import { z } from 'zod';
 import { AiUnavailableError } from './aiErrors';
+import { TRIAGE_COLOR_META, type TriageColorCode } from '@/lib/triageColor';
 import {
   assertNonDiagnostic,
   scriptMatches,
@@ -775,6 +776,77 @@ export async function processVoiceIntakeTurnWithGroq(
     };
   } catch (error) {
     console.warn('[groqService] Voice intake turn fallback failed:', error);
+    return null;
+  }
+}
+
+/**
+ * Fast Groq LPU fallback for clinical triage color code determination.
+ */
+export async function suggestTriageColorGroq(
+  input: CaseInput,
+  options: { signal?: AbortSignal } = {},
+): Promise<any | null> {
+  if (!isGroqConfigured()) return null;
+
+  const system = `${SAFETY_PREAMBLE}
+TASK: Analyze the patient case details and assign an official TRIAGE COLOR CODE (RED, ORANGE, YELLOW, GREEN, or BLUE) under standard emergency triage scales (Manchester / ESI).
+- RED: Immediate (Acuity 1) - Life-threatening emergency, severe respiratory distress, acute chest pain, altered consciousness. Priority goal: < 5 min. Routing: Emergency Department.
+- ORANGE: Very Urgent (Acuity 2) - Severe pain, high-risk presentation, rapid progression potential, acute neurological signs. Priority goal: < 15 min. Routing: Emergency Department.
+- YELLOW: Urgent Review (Acuity 3) - Serious symptoms requiring prompt clinical evaluation (30-60 min) but physiologically stable. Routing: OPD Queue Triage.
+- GREEN: Routine (Acuity 4) - Mild symptoms, walking wounded (within 4 hrs). Routing: OPD Queue Triage.
+- BLUE: Referral (Acuity 5) - Non-urgent, chronic condition suitable for elective follow-up. Routing: OPD Queue Triage.
+
+CRITICAL RULES:
+- Do NOT diagnose any specific medical disease.
+- Do NOT prescribe or recommend medicines or dosages.
+- Return ONLY valid JSON with keys "color", "rationale", and "recommendedResponseTime".`;
+
+  const user = `Case Reference: ${input.caseCode ?? 'N/A'}
+Chief Complaint: ${input.chiefComplaint ?? '(None)'}
+Patient Narrative: ${input.narrative ?? '(None)'}
+Patient Demographics: Age ${input.ageYears ?? 'unknown'} yrs, Gender ${input.gender ?? 'unknown'}
+Symptoms: ${input.symptoms?.map((s) => `${s.name} (${s.severity ?? 'unspecified'})`).join(', ') || '(None)'}
+Urgency Signals: ${input.urgencySignals?.map((u) => `${u.label}: ${u.detail}`).join('; ') || '(None)'}
+Reports & Labs: ${input.reports?.map((r) => `[${r.label}]: ${r.extractedText.slice(0, 1000)}`).join('\n') || '(None)'}`;
+
+  const schema = z.object({
+    color: z.enum(['RED', 'ORANGE', 'YELLOW', 'GREEN', 'BLUE']),
+    rationale: z.string(),
+    recommendedResponseTime: z.string().optional(),
+  });
+
+  try {
+    const result = await chatJson(schema, {
+      system,
+      user,
+      temperature: 0.1,
+      signal: options.signal,
+    });
+
+    const colorKey = result.data.color as TriageColorCode;
+    const meta = TRIAGE_COLOR_META[colorKey] ?? TRIAGE_COLOR_META.YELLOW;
+
+    return {
+      color: colorKey,
+      colorLabel: meta.label,
+      urgencyLevel: meta.level,
+      colorHex: meta.hex,
+      badgeClass: meta.badgeClass,
+      dotClass: meta.dotClass,
+      borderClass: meta.borderClass,
+      defaultResponseTime: meta.defaultResponseTime,
+      targetUnit: meta.targetUnit,
+      assignedDoctor: meta.assignedDoctor,
+      isEmergency: meta.isEmergency,
+      routingTrack: meta.routingTrack,
+      rationale: result.data.rationale,
+      recommendedResponseTime: result.data.recommendedResponseTime || meta.defaultResponseTime,
+      generatedAt: new Date().toISOString(),
+      model: result.model,
+    };
+  } catch (err) {
+    console.warn('[groqService] suggestTriageColorGroq error:', err);
     return null;
   }
 }

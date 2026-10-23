@@ -7,6 +7,7 @@ import {
   ArrowRight,
   CheckCircle2,
   FileText,
+  Loader2,
   Mic,
   Paperclip,
   Sparkles,
@@ -130,6 +131,7 @@ export function NewCaseForm({
   const [attachments, setAttachments] = React.useState<Attachment[]>([]);
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string[]>>({});
   const [unavailable, setUnavailable] = React.useState<string | null>(null);
+  const [submissionStage, setSubmissionStage] = React.useState<string | null>(null);
 
   // ------------------------------------------------------------- voice -----
   const [recording, setRecording] = React.useState(false);
@@ -246,6 +248,7 @@ export function NewCaseForm({
     }
 
     // 1. create the case (+ patient + consent) --------------------------------
+    setSubmissionStage('1/3 Creating case profile & recording consent...');
     const created = await run<{ case: { id: string; caseCode: string } }>({
       key: 'create',
       url: '/api/cases',
@@ -273,14 +276,21 @@ export function NewCaseForm({
           consentText: CONSENT_TEXT,
         },
       },
-      onError: (error) => setFieldErrors(error.fieldErrors ?? {}),
+      onError: (error) => {
+        setSubmissionStage(null);
+        setFieldErrors(error.fieldErrors ?? {});
+      },
     });
 
-    if (!created?.case?.id) return;
+    if (!created?.case?.id) {
+      setSubmissionStage(null);
+      return;
+    }
     const caseId = created.case.id;
 
     // 2 + 3. optional voice capture, transcribed against the new case ---------
     if (audio) {
+      setSubmissionStage('Transcribing voice recording with Groq Whisper...');
       const form = new FormData();
       form.append(
         'audio',
@@ -318,19 +328,23 @@ export function NewCaseForm({
       }
     }
 
-    // 4. attachments ---------------------------------------------------------
-    for (const attachment of attachments) {
-      const form = new FormData();
-      form.append('file', attachment.file);
-      form.append('caseId', caseId);
-      form.append('kind', attachment.kind);
-      if (attachment.label.trim()) form.append('label', attachment.label.trim());
-      const uploaded = await run({
-        key: 'upload',
-        url: '/api/reports',
-        formData: form,
+    // 4. attachments in parallel -----------------------------------------------
+    if (attachments.length > 0) {
+      setSubmissionStage(`2/3 Uploading ${attachments.length} document(s)...`);
+      const uploadPromises = attachments.map(async (attachment) => {
+        const form = new FormData();
+        form.append('file', attachment.file);
+        form.append('caseId', caseId);
+        form.append('kind', attachment.kind);
+        if (attachment.label.trim()) form.append('label', attachment.label.trim());
+        return run({
+          key: 'upload',
+          url: '/api/reports',
+          formData: form,
+        });
       });
-      if (!uploaded) {
+      const uploadResults = await Promise.all(uploadPromises);
+      if (uploadResults.some((res) => !res)) {
         setUnavailable(
           'One or more documents could not be uploaded. The case exists — you can attach the document from the case page.',
         );
@@ -338,6 +352,7 @@ export function NewCaseForm({
     }
 
     // 5. AI-assisted processing (OCR + extraction + rule engine) --------------
+    setSubmissionStage('3/3 Instant OCR extraction & clinical triage classification...');
     const processed = await run({
       key: 'process',
       url: `/api/cases/${caseId}/process`,
@@ -350,6 +365,7 @@ export function NewCaseForm({
       );
     }
 
+    setSubmissionStage('Success! Opening case workspace...');
     router.push(`/cases/${caseId}`);
     router.refresh();
   }
@@ -357,7 +373,23 @@ export function NewCaseForm({
   const errorFor = (key: string) => fieldErrors[key]?.[0];
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} className="space-y-4 relative">
+      {submissionStage && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm p-4 animate-in fade-in duration-200">
+          <div className="w-full max-w-md rounded-2xl border border-primary/20 bg-card p-6 shadow-2xl space-y-4 text-center">
+            <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+              <Loader2 className="size-7 animate-spin" />
+            </div>
+            <div>
+              <h3 className="text-lg font-semibold text-foreground">Submitting Case</h3>
+              <p className="mt-1 text-sm font-medium text-primary animate-pulse">{submissionStage}</p>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Processing clinical documents and assigning triage acuity with AI safety rules.
+            </p>
+          </div>
+        </div>
+      )}
       {unavailable ? <AiUnavailableNotice detail={unavailable} /> : null}
 
       <Alert tone="info" title="This records a case, not a diagnosis">

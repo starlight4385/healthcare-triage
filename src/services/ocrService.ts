@@ -48,16 +48,26 @@ export async function runOcr(
   // 1. For PDF documents, extract text directly using high-performance pdf-parse
   if (mimeType === 'application/pdf') {
     try {
-      const { PDFParse } = await import('pdf-parse');
-      const parser: any = new PDFParse(new Uint8Array(buffer));
+      if (!(globalThis as any).pdfjsWorker) {
+        try {
+          // @ts-expect-error legacy worker module lacks typescript definitions
+          (globalThis as any).pdfjsWorker = await import('pdfjs-dist/legacy/build/pdf.worker.mjs');
+        } catch (workerErr) {
+          console.warn('[ocrService] Could not preload pdfjsWorker:', workerErr);
+        }
+      }
+
+      const pdfModule: any = await import('pdf-parse');
+      const PDFClass: any = pdfModule.PDFParse || pdfModule.default?.PDFParse || pdfModule.default || pdfModule;
+      const parser: any = new PDFClass(new Uint8Array(buffer));
       await parser.load();
       const extracted = await parser.getText();
       await parser.destroy();
 
       const text = extracted.text?.trim() ?? '';
       if (text.length > 0) {
-        const pages = (extracted.pages ?? []).map((p: { text?: string }, idx: number) => ({
-          index: idx,
+        const pages = (extracted.pages ?? []).map((p: { text?: string; num?: number }, idx: number) => ({
+          index: p.num ?? idx,
           markdown: p.text || '',
         }));
 
@@ -75,7 +85,26 @@ export async function runOcr(
     }
   }
 
-  // 2. Multimodal Document OCR using Google Gemini (supports both PDFs and images)
+  // 2. For image documents (JPEG, PNG, WebP), run Groq Vision OCR first (~600ms)
+  if (isGroqConfigured() && mimeType.startsWith('image/')) {
+    try {
+      const outcome = await runGroqVisionOcr(buffer, mimeType, options);
+      if (outcome.text.trim()) {
+        return {
+          status: 'SUCCESS',
+          model: outcome.model,
+          pages: [{ index: 0, markdown: outcome.text }],
+          text: outcome.text,
+          pageCount: outcome.pageCount,
+          pagesProcessed: outcome.pageCount,
+        };
+      }
+    } catch (error) {
+      console.warn('[ocrService] Groq vision OCR failed, falling back:', error);
+    }
+  }
+
+  // 3. Multimodal Document OCR using Google Gemini (supports both PDFs and images)
   if (isGeminiConfigured()) {
     try {
       const geminiOutcome = await runGeminiDocumentOcr(buffer, mimeType, options);
@@ -91,51 +120,6 @@ export async function runOcr(
       }
     } catch (geminiErr) {
       console.warn('[ocrService] Gemini document OCR failed, trying fallback:', geminiErr);
-    }
-  }
-
-  // 3. For image documents (JPEG, PNG, WebP), run Groq Qwen3.8-27b Vision OCR
-  if (isGroqConfigured() && mimeType.startsWith('image/')) {
-    try {
-      const outcome = await runGroqVisionOcr(buffer, mimeType, options);
-      if (!outcome.text.trim()) {
-        return {
-          status: 'FAILED',
-          model: outcome.model,
-          pages: [],
-          text: '',
-          pageCount: 0,
-          errorCode: 'EMPTY_RESULT',
-          errorMessage: 'OCR completed but no readable text was detected.',
-        };
-      }
-      return {
-        status: 'SUCCESS',
-        model: outcome.model,
-        pages: [{ index: 0, markdown: outcome.text }],
-        text: outcome.text,
-        pageCount: outcome.pageCount,
-        pagesProcessed: outcome.pageCount,
-      };
-    } catch (error) {
-      if (error instanceof GroqUnavailableError) {
-        return {
-          status: error.code === 'NOT_CONFIGURED' ? 'UNAVAILABLE' : 'FAILED',
-          pages: [],
-          text: '',
-          pageCount: 0,
-          errorCode: error.code,
-          errorMessage: error.userMessage,
-        };
-      }
-      return {
-        status: 'FAILED',
-        pages: [],
-        text: '',
-        pageCount: 0,
-        errorCode: 'VISION_OCR_FAILED',
-        errorMessage: String(error),
-      };
     }
   }
 

@@ -18,7 +18,7 @@ import {
   safeQuestion,
   type CaseInput,
 } from '@/services/mistralService';
-import { suggestTriageColor, isGeminiConfigured } from '@/services/geminiService';
+import { resolveCaseTriageColor } from '@/lib/triageColor';
 import { extractStructuredCaseLocal, isLocalAiConfigured } from '@/services/localAiService';
 import { readStoredFile } from '@/lib/uploads';
 import { mergeCategory, runTriageRules, type RuleEngineResult } from '@/lib/triageRules';
@@ -148,6 +148,8 @@ async function persistOcrOutcome(args: {
   });
 }
 
+let cachedDrMenon: { id: string; roleKey: string } | null = null;
+
 interface DeterministicClassificationInput {
   caseId: string;
   /** The acting user — applyTransition re-checks capability and facility. */
@@ -255,32 +257,32 @@ async function runDeterministicClassification(
     gender,
   });
 
-  const urgencyFlags = await prisma.$transaction(async (tx) => {
-    // Unacknowledged rule-engine flags are recomputed; a flag a human has
-    // already acknowledged is kept exactly as it was.
-    await tx.urgencyFlag.deleteMany({
+  const urgencyOps: any[] = [
+    prisma.urgencyFlag.deleteMany({
       where: { caseId, source: FLAG_SOURCE.RULE_ENGINE, isAcknowledged: false },
-    });
-    const rows = [];
-    for (const match of ruleResult.matches) {
-      rows.push(
-        await tx.urgencyFlag.create({
-          data: {
-            caseId,
-            code: match.code,
-            label: match.label,
-            detail: match.detail,
-            severity: match.severity,
-            source: FLAG_SOURCE.RULE_ENGINE,
-            matchedText: match.matchedText,
-            ruleId: match.ruleId,
-            requiresHumanReview: true,
-            isAcknowledged: false,
-          },
-        }),
-      );
-    }
-    return rows;
+    }),
+  ];
+  if (ruleResult.matches.length > 0) {
+    urgencyOps.push(
+      prisma.urgencyFlag.createMany({
+        data: ruleResult.matches.map((match) => ({
+          caseId,
+          code: match.code,
+          label: match.label,
+          detail: match.detail,
+          severity: match.severity,
+          source: FLAG_SOURCE.RULE_ENGINE,
+          matchedText: match.matchedText,
+          ruleId: match.ruleId,
+          requiresHumanReview: true,
+          isAcknowledged: false,
+        })),
+      }),
+    );
+  }
+  await prisma.$transaction(urgencyOps);
+  const urgencyFlags = await prisma.urgencyFlag.findMany({
+    where: { caseId, source: FLAG_SOURCE.RULE_ENGINE },
   });
 
   // (k) The AI may raise the category, never lower the rule engine's. With no
@@ -288,7 +290,18 @@ async function runDeterministicClassification(
   const merged = mergeCategory(ruleResult.category, aiSuggestedCategory);
   const finalPriority = CATEGORY_TO_PRIORITY[merged.category];
 
-  // (l) Record how the category was reached, then apply it.
+  // Clinical routing protocol:
+  // Red & Orange -> Emergency Unit (shared emergency queue)
+  // Yellow, Green & Blue -> OPD Section (Dr. Anjali Menon)
+  const isEmergency = merged.category === 'URGENT' || merged.category === 'ORANGE';
+  if (!isEmergency && !cachedDrMenon) {
+    cachedDrMenon = await prisma.user.findFirst({
+      where: { email: 'dr.menon@demo.triage' },
+      select: { id: true, roleKey: true },
+    });
+  }
+
+  // (l) Record how the category was reached, then apply it and route in a single transaction.
   const [assessment] = await prisma.$transaction([
     prisma.triageAssessment.create({
       data: {
@@ -310,6 +323,8 @@ async function runDeterministicClassification(
         triageCategory: merged.category,
         priority: finalPriority,
         lastActivityAt: new Date(),
+        assignedToId: isEmergency ? null : (cachedDrMenon?.id ?? null),
+        assignedRole: isEmergency ? null : (cachedDrMenon?.roleKey ?? null),
       },
     }),
   ]);
@@ -341,34 +356,6 @@ async function runDeterministicClassification(
     });
   }
 
-  // Clinical routing protocol:
-  // Red & Orange -> Emergency Unit (shared emergency queue)
-  // Yellow, Green & Blue -> OPD Section (Dr. Anjali Menon)
-  const isEmergency = merged.category === 'URGENT' || merged.category === 'ORANGE';
-  if (isEmergency) {
-    await prisma.case.update({
-      where: { id: caseId },
-      data: {
-        assignedToId: null,
-        assignedRole: null,
-      },
-    });
-  } else {
-    const drMenon = await prisma.user.findFirst({
-      where: { email: 'dr.menon@demo.triage' },
-      select: { id: true, roleKey: true },
-    });
-    if (drMenon) {
-      await prisma.case.update({
-        where: { id: caseId },
-        data: {
-          assignedToId: drMenon.id,
-          assignedRole: drMenon.roleKey,
-        },
-      });
-    }
-  }
-
   return { ruleResult, merged, finalPriority, urgencyFlags, assessment };
 }
 
@@ -389,6 +376,7 @@ export const POST = withApi(
         reports: { include: { ocrResult: true } },
         reviews: { orderBy: { createdAt: 'asc' } },
         urgencyFlags: { orderBy: { createdAt: 'asc' } },
+        questions: { select: { question: true } },
       },
     });
 
@@ -418,6 +406,7 @@ export const POST = withApi(
 
     const startedState = caseRecord.workflowState as WorkflowState;
 
+    console.time('[process timing] START_AI_EXTRACTION transition');
     // (a) enter the AI extraction stage (audited as AI_PROCESSING_STARTED).
     if (startedState === workflowState.PROCESSING) {
       await applyTransition({
@@ -428,7 +417,9 @@ export const POST = withApi(
         userAgent,
       });
     }
+    console.timeEnd('[process timing] START_AI_EXTRACTION transition');
 
+    console.time('[process timing] OCR loop');
     // (b) OCR every report still waiting for it. The original file is only
     //     read, never modified, and the OCR text is stored verbatim.
     const ocrResults: OcrSummary[] = [];
@@ -500,6 +491,7 @@ export const POST = withApi(
         reportTexts.push({ label, extractedText: outcome.text });
       }
     }
+    console.timeEnd('[process timing] OCR loop');
 
     const activeSymptoms = caseRecord.symptoms.filter((s) => s.isActive);
     const rawAge = caseRecord.patient.age;
@@ -592,18 +584,11 @@ export const POST = withApi(
       })),
     };
 
-    // Start Gemini triage color suggestion concurrently with primary extraction
-    const geminiColorPromise = isGeminiConfigured()
-      ? suggestTriageColor(caseInput).catch((err) => {
-          console.warn('[process] Gemini triage color suggestion error:', err);
-          return null;
-        })
-      : Promise.resolve(null);
-
     // Tracks whether step (j)–(m) already ran in THIS request, so the failure
     // path below never classifies the case twice.
     let deterministicRan = false;
     try {
+      console.time('[process timing] AI extraction');
       // (d) ONE primary extraction call returns the whole structured payload —
       //     symptoms, timeline, gaps, questions, signals and summary.
       let extraction;
@@ -621,6 +606,7 @@ export const POST = withApi(
       } else {
         extraction = await extractStructuredCase(caseInput);
       }
+      console.timeEnd('[process timing] AI extraction');
       let data = extraction.data;
       const meta = extraction.meta;
 
@@ -675,8 +661,35 @@ export const POST = withApi(
         urgencySignals: data.urgencySignals.filter((s) => s.label.trim()),
       };
 
-      // (e) A new summary row every run; earlier ones are superseded, never deleted.
-      const [, summary] = await prisma.$transaction([
+      // (e)-(i) Database writes: batch all summary, missing info, questions, symptoms, and timeline
+      // operations into a single transaction array to minimize remote Supabase pooler latency.
+      console.time('[process timing] Database writes (summary, gaps, questions, symptoms, timeline)');
+      
+      const knownQuestions = new Set(
+        caseRecord.questions.map((q) => q.question.trim()),
+      );
+      const freshQuestions = data.followUpQuestions.filter((q) => {
+        const key = q.question.trim();
+        if (!key || knownQuestions.has(key)) return false;
+        knownQuestions.add(key);
+        return true;
+      });
+
+      const knownSymptomNames = new Set(
+        caseRecord.symptoms.map((s) => s.name.trim().toLowerCase()),
+      );
+      const freshSymptoms = data.symptoms.filter((s) => {
+        const key = s.name.trim().toLowerCase();
+        if (!key || knownSymptomNames.has(key)) return false;
+        knownSymptomNames.add(key);
+        return true;
+      });
+
+      const humanTimelineCount = caseRecord.timeline.filter(
+        (t) => t.source !== SOURCE.AI_EXTRACTION,
+      ).length;
+
+      const dbOps: any[] = [
         prisma.aISummary.updateMany({
           where: { caseId: id, kind: 'CASE_SUMMARY', isCurrent: true },
           data: { isCurrent: false },
@@ -697,79 +710,30 @@ export const POST = withApi(
             latencyMs: meta.latencyMs,
           },
         }),
-      ]);
+        prisma.missingInfoItem.deleteMany({
+          where: { caseId: id, status: 'OPEN', source: 'AI_ASSISTED' },
+        }),
+      ];
 
-      // (e2) Suggest Gemini Triage Color Code
-      if (isGeminiConfigured()) {
-        try {
-          const geminiColor = await geminiColorPromise;
-          if (geminiColor) {
-            await prisma.$transaction([
-              prisma.aISummary.updateMany({
-                where: { caseId: id, kind: 'TRIAGE_COLOR', isCurrent: true },
-                data: { isCurrent: false },
-              }),
-              prisma.aISummary.create({
-                data: {
-                  caseId: id,
-                  kind: 'TRIAGE_COLOR',
-                  model: geminiColor.model,
-                  promptVersion: 'v1',
-                  summaryText: geminiColor.rationale,
-                  contentJson: JSON.stringify(geminiColor),
-                  status: 'GENERATED',
-                  isCurrent: true,
-                  aiAssisted: true,
-                  humanReviewed: false,
-                },
-              }),
-            ]);
-          }
-        } catch {
-          // Gemini color suggestion is non-blocking
-        }
+      if (data.missingInformation.length > 0) {
+        dbOps.push(
+          prisma.missingInfoItem.createMany({
+            data: data.missingInformation.map((item) => ({
+              caseId: id,
+              label: item.label,
+              detail: item.detail ?? null,
+              importance: item.importance,
+              source: 'AI_ASSISTED',
+              status: 'OPEN',
+            })),
+          }),
+        );
       }
 
-      // (f) Replace only the OPEN, AI-sourced gap list. Anything a human has
-      //     already requested or provided is untouched.
-      const createdMissingInfo = await prisma.$transaction(async (tx) => {
-        await tx.missingInfoItem.deleteMany({
-          where: { caseId: id, status: 'OPEN', source: 'AI_ASSISTED' },
-        });
-        return Promise.all(
-          data.missingInformation.map((item) =>
-            tx.missingInfoItem.create({
-              data: {
-                caseId: id,
-                label: item.label,
-                detail: item.detail ?? null,
-                importance: item.importance,
-                source: 'AI_ASSISTED',
-                status: 'OPEN',
-              },
-            }),
-          ),
-        );
-      });
-
-      // (g) Follow-up questions: only genuinely new question texts are added,
-      //     and answered/dismissed questions are never removed.
-      const existingQuestions = await prisma.followUpQuestion.findMany({
-        where: { caseId: id },
-        select: { question: true },
-      });
-      const knownQuestions = new Set(existingQuestions.map((q) => q.question.trim()));
-      const freshQuestions = data.followUpQuestions.filter((q) => {
-        const key = q.question.trim();
-        if (!key || knownQuestions.has(key)) return false;
-        knownQuestions.add(key);
-        return true;
-      });
-
-      const createdQuestions = await prisma.$transaction(
-        freshQuestions.map((q) =>
-          prisma.followUpQuestion.create({
-            data: {
+      if (freshQuestions.length > 0) {
+        dbOps.push(
+          prisma.followUpQuestion.createMany({
+            data: freshQuestions.map((q) => ({
               caseId: id,
               question: q.question,
               questionEn: q.questionEn ?? null,
@@ -778,26 +742,15 @@ export const POST = withApi(
               language: caseRecord.preferredLanguage,
               source: 'AI_ASSISTED',
               status: 'PENDING',
-            },
+            })),
           }),
-        ),
-      );
+        );
+      }
 
-      // (h) Symptoms — never duplicate a name the case already carries.
-      const knownSymptomNames = new Set(
-        caseRecord.symptoms.map((s) => s.name.trim().toLowerCase()),
-      );
-      const freshSymptoms = data.symptoms.filter((s) => {
-        const key = s.name.trim().toLowerCase();
-        if (!key || knownSymptomNames.has(key)) return false;
-        knownSymptomNames.add(key);
-        return true;
-      });
-
-      const createdSymptoms = await prisma.$transaction(
-        freshSymptoms.map((s) =>
-          prisma.symptom.create({
-            data: {
+      if (freshSymptoms.length > 0) {
+        dbOps.push(
+          prisma.symptom.createMany({
+            data: freshSymptoms.map((s) => ({
               caseId: id,
               name: s.name,
               duration: s.duration ?? null,
@@ -809,36 +762,43 @@ export const POST = withApi(
               confidence: s.confidence ?? null,
               isVerified: false,
               isActive: true,
-            },
+            })),
           }),
-        ),
+        );
+      }
+
+      dbOps.push(
+        prisma.timelineEvent.deleteMany({
+          where: { caseId: id, source: SOURCE.AI_EXTRACTION },
+        }),
       );
 
-      // (i) Timeline — replace AI-sourced events only; human entries survive.
-      const humanTimelineCount = caseRecord.timeline.filter(
-        (t) => t.source !== SOURCE.AI_EXTRACTION,
-      ).length;
-      const createdTimeline = await prisma.$transaction(async (tx) => {
-        await tx.timelineEvent.deleteMany({
-          where: { caseId: id, source: SOURCE.AI_EXTRACTION },
-        });
-        return Promise.all(
-          data.timeline.map((event, index) =>
-            tx.timelineEvent.create({
-              data: {
-                caseId: id,
-                orderIndex: humanTimelineCount + index,
-                eventDate: event.eventDate ?? null,
-                label: event.label,
-                description: event.description ?? null,
-                source: SOURCE.AI_EXTRACTION,
-                isVerified: false,
-              },
-            }),
-          ),
+      if (data.timeline.length > 0) {
+        dbOps.push(
+          prisma.timelineEvent.createMany({
+            data: data.timeline.map((event, index) => ({
+              caseId: id,
+              orderIndex: humanTimelineCount + index,
+              eventDate: event.eventDate ?? null,
+              label: event.label,
+              description: event.description ?? null,
+              source: SOURCE.AI_EXTRACTION,
+              isVerified: false,
+            })),
+          }),
         );
-      });
+      }
 
+      const txResults = await prisma.$transaction(dbOps);
+      const summary = txResults[1];
+      const createdMissingInfo = data.missingInformation;
+      const createdQuestions = freshQuestions;
+      const createdSymptoms = freshSymptoms;
+      const createdTimeline = data.timeline;
+
+      console.timeEnd('[process timing] Database writes (summary, gaps, questions, symptoms, timeline)');
+
+      console.time('[process timing] runDeterministicClassification');
       // (j)–(m) THE SAFETY LAYER — the same deterministic step the
       //     Mistral-unavailable path runs, with the AI-derived inputs added.
       const deterministic = await runDeterministicClassification({
@@ -861,6 +821,7 @@ export const POST = withApi(
         userAgent,
       });
       deterministicRan = true;
+      console.timeEnd('[process timing] runDeterministicClassification');
 
       const {
         ruleResult,
@@ -869,6 +830,36 @@ export const POST = withApi(
         urgencyFlags: createdFlags,
         assessment,
       } = deterministic;
+
+      // Record triage color assessment derived from the deterministic safety layer
+      const triageColorInfo = resolveCaseTriageColor({
+        triageCategory: merged.category,
+        priority: finalPriority,
+      });
+      await prisma.$transaction([
+        prisma.aISummary.updateMany({
+          where: { caseId: id, kind: 'TRIAGE_COLOR', isCurrent: true },
+          data: { isCurrent: false },
+        }),
+        prisma.aISummary.create({
+          data: {
+            caseId: id,
+            kind: 'TRIAGE_COLOR',
+            model: meta.model ?? 'rule-engine',
+            promptVersion: 'v1',
+            summaryText: `${triageColorInfo.colorLabel}: ${ruleResult.statement || triageColorInfo.rationale}`,
+            contentJson: JSON.stringify({
+              ...triageColorInfo,
+              rationale: ruleResult.statement || triageColorInfo.rationale,
+              recommendedResponseTime: triageColorInfo.defaultResponseTime,
+            }),
+            status: 'GENERATED',
+            isCurrent: true,
+            aiAssisted: true,
+            humanReviewed: false,
+          },
+        }),
+      ]);
 
       const finalCase = await prisma.case.findUniqueOrThrow({
         where: { id },
