@@ -246,6 +246,7 @@ export function Sidebar({ counts, sections }: { counts: ShellCounts; sections: N
                     <li key={item.href}>
                       <Link
                         href={item.href}
+                        prefetch={false}
                         aria-current={active ? 'page' : undefined}
                         title={collapsed ? item.label : undefined}
                         className={cn(

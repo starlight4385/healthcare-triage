@@ -219,13 +219,21 @@ export const POST = withApi(
     const canStructure = (isMistralConfigured() || isGroqConfigured()) && outcome.text.trim().length > 0;
     if (isSuccess && canStructure) {
       try {
-        const summary: AiResult<StructuredReport> = await summarizeReport(outcome.text, {
-          reportLabel: report.label ?? report.originalName,
-        });
+        let summary: AiResult<StructuredReport>;
+        if (isGroqConfigured()) {
+          const { summarizeReport: summarizeReportGroq } = await import('@/services/groqService');
+          summary = await summarizeReportGroq(outcome.text, {
+            reportLabel: report.label ?? report.originalName,
+          });
+        } else {
+          summary = await summarizeReport(outcome.text, {
+            reportLabel: report.label ?? report.originalName,
+          });
+        }
         structuredSummary = {
           aiAssisted: true,
           requiresHumanVerification: true,
-          model: summary.meta.model ?? null,
+          model: summary.meta.model ?? (isGroqConfigured() ? 'qwen/qwen3.8-27b' : null),
           promptVersion: summary.meta.promptVersion,
           generatedAt: summary.meta.generatedAt,
           safetyViolations: summary.meta.safety.violations,

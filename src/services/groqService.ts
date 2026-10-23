@@ -533,15 +533,26 @@ export async function summarizeReport(
 ): Promise<AiResult<StructuredReport>> {
   const system = `${SAFETY_PREAMBLE}
 
-TASK: Structure lab/medical report text into a valid JSON object.
-Copy values, units and reference ranges exactly.
-Do NOT diagnose or interpret clinical meaning.
+TASK: Extract and structure every laboratory test, diagnostic measurement, vital sign, and clinical finding from this medical report text into a structured JSON dataset.
+INSTRUCTIONS:
+1. Extract ALL test rows into the "measurements" array. For each measurement:
+   - "name": Exact test or analyte name (e.g., "Hemoglobin", "Total Leukocyte Count (WBC)", "Platelet Count", "Serum Creatinine", "RBC Count", "PCV / Hematocrit").
+   - "value": The numerical or qualitative result verbatim (e.g., "13.2", "14,500", "Negative").
+   - "unit": The measurement unit (e.g., "g/dL", "/cumm", "mg/dL", "%").
+   - "referenceRange": The biological reference interval if listed (e.g., "13.0 - 17.0", "4,000 - 11,000").
+   - "flag": "HIGH" if value exceeds normal range, "LOW" if value is below normal range, "NORMAL" if within normal range, or "UNKNOWN".
+2. "reportType": Specific type of report (e.g. "Complete Blood Count (CBC)", "Biochemistry Report", "Lipid Profile", "Liver Function Test", "Radiology Report").
+3. "collectedDate": Date of specimen collection or test if present, else null.
+4. "facilityName": Hospital, clinic, or laboratory name if visible, else null.
+5. "observations": Significant clinical observations, pathologist comments, or abnormal findings verbatim.
+6. "summary": Brief factual overview of findings and abnormal values without providing medical diagnoses.
 
-Return ONLY a valid JSON object: {"reportType": string, "collectedDate": string|null, "facilityName": string|null, "measurements": [{"name": string, "value": string|null, "unit": string|null, "referenceRange": string|null, "flag": "LOW"|"NORMAL"|"HIGH"|"UNKNOWN"}], "observations": [string], "summary": string, "uncertainFields": [string]}`;
+Return ONLY a valid JSON object matching this schema.`;
 
-  const user = `OCR TEXT:
+  const user = `REPORT LABEL: ${options.reportLabel ?? 'Clinical Document'}
+OCR TEXT:
 """
-${ocrText.slice(0, 10000)}
+${ocrText.slice(0, 15000)}
 """`;
 
   const measurementSchema = z.object({

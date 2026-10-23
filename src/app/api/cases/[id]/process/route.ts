@@ -88,34 +88,39 @@ async function persistOcrOutcome(args: {
   reportId: string;
   label: string;
   outcome: OcrOutcome;
+  verifiedSummaryJson?: string | null;
   actor: AuditActor;
   ipAddress: string | null;
   userAgent: string | null;
 }): Promise<void> {
-  const { caseId, reportId, label, outcome, actor, ipAddress, userAgent } = args;
+  const { caseId, reportId, label, outcome, verifiedSummaryJson, actor, ipAddress, userAgent } = args;
   const succeeded = outcome.status === OCR_STATUS.SUCCESS;
   const now = new Date();
+  const engine = isGroqConfigured() ? 'GROQ_OCR' : 'MISTRAL_OCR';
 
   await prisma.$transaction([
     prisma.oCRResult.upsert({
       where: { reportId },
       create: {
         reportId,
-        engine: 'MISTRAL_OCR',
-        model: outcome.model ?? null,
+        engine,
+        model: outcome.model ?? (isGroqConfigured() ? 'qwen/qwen3.8-27b' : null),
         rawText: outcome.text,
         pagesJson: stringifyJson(outcome.pages),
         pageCount: outcome.pageCount,
+        verifiedSummaryJson: verifiedSummaryJson ?? null,
         status: outcome.status,
         errorCode: outcome.errorCode ?? null,
         errorMessage: outcome.errorMessage ?? null,
         processedAt: now,
       },
       update: {
-        model: outcome.model ?? null,
+        engine,
+        model: outcome.model ?? (isGroqConfigured() ? 'qwen/qwen3.8-27b' : null),
         rawText: outcome.text,
         pagesJson: stringifyJson(outcome.pages),
         pageCount: outcome.pageCount,
+        ...(verifiedSummaryJson ? { verifiedSummaryJson } : {}),
         status: outcome.status,
         errorCode: outcome.errorCode ?? null,
         errorMessage: outcome.errorMessage ?? null,
@@ -478,7 +483,38 @@ export const POST = withApi(
 
       const outcome = await runOcr(buffer, report.mimeType);
 
-      await persistOcrOutcome({ caseId: id, reportId: report.id, label, outcome, actor, ipAddress, userAgent });
+      // Structure clinical report measurements and findings with Groq
+      let verifiedSummaryJson: string | null = null;
+      if (outcome.status === OCR_STATUS.SUCCESS && outcome.text.trim().length > 0) {
+        try {
+          if (isGroqConfigured()) {
+            const { summarizeReport: summarizeReportGroq } = await import('@/services/groqService');
+            const summary = await summarizeReportGroq(outcome.text, { reportLabel: label });
+            verifiedSummaryJson = stringifyJson({
+              aiAssisted: true,
+              requiresHumanVerification: true,
+              model: summary.meta.model ?? 'qwen/qwen3.8-27b',
+              promptVersion: summary.meta.promptVersion,
+              generatedAt: summary.meta.generatedAt,
+              safetyViolations: summary.meta.safety.violations,
+              data: summary.data,
+            });
+          }
+        } catch (structureErr) {
+          console.warn('[process timing] Failed to structure OCR report with Groq:', structureErr);
+        }
+      }
+
+      await persistOcrOutcome({
+        caseId: id,
+        reportId: report.id,
+        label,
+        outcome,
+        verifiedSummaryJson,
+        actor,
+        ipAddress,
+        userAgent,
+      });
       ocrResults.push({
         reportId: report.id,
         label,

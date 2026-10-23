@@ -51,11 +51,16 @@ export function TabsTrigger({
 
 export function TabsContent({
   className,
+  forceMount = true,
   ...props
 }: React.ComponentPropsWithoutRef<typeof TabsPrimitive.Content>) {
   return (
     <TabsPrimitive.Content
-      className={cn('mt-4 animate-fade-in focus-visible:outline-none', className)}
+      forceMount={forceMount}
+      className={cn(
+        'mt-4 focus-visible:outline-none data-[state=inactive]:hidden data-[state=active]:block data-[state=active]:animate-fade-in',
+        className,
+      )}
       {...props}
     />
   );

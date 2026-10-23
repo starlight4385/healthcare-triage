@@ -204,7 +204,7 @@ interface ShellCountsData {
   notifications: number;
 }
 
-const SHELL_COUNTS_TTL_MS = 15_000;
+const SHELL_COUNTS_TTL_MS = 60_000;
 const shellCountsCache = new Map<string, { data: ShellCountsData; expiresAt: number }>();
 
 export function clearShellCountsCache(userId?: string) {
