@@ -348,6 +348,19 @@ export function CaseQueue({
           </div>
         ) : null}
 
+        <div className="rounded-lg border border-border/70 bg-card/60 p-2.5 text-[11px] text-muted-foreground flex flex-wrap items-center justify-between gap-2.5 shadow-2xs">
+          <div className="flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-red-500 animate-pulse" />
+            <strong className="text-foreground">Track 1 — Emergency Department (🔴 Red & 🟠 Orange):</strong>
+            <span>Direct fast-track for acute life threats (bypasses OPD).</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-amber-500" />
+            <strong className="text-foreground">Track 2 — OPD Queue Triage (🟡 Yellow, 🟢 Green & 🔵 Blue):</strong>
+            <span>Prioritized outpatient waiting queue (Yellow = Priority review).</span>
+          </div>
+        </div>
+
         <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-muted-foreground">
           <Info className="mt-0.5 size-3 shrink-0" aria-hidden />
           <span>
@@ -476,14 +489,14 @@ export function CaseQueue({
                       <CategoryBadge category={row.triageCategory} />
                       <span className="mt-1 block text-[10px] tabular-nums text-muted-foreground">
                         {row.triageCategory === 'URGENT'
-                          ? '🚨 Emergency Unit (< 5 min)'
+                          ? '🚨 Emergency Dept (< 5 min)'
                           : row.triageCategory === 'ORANGE'
-                            ? '🚨 Emergency Unit (< 15 min)'
+                            ? '🚨 Emergency Dept (< 15 min)'
                             : row.triageCategory === 'REVIEW'
-                              ? '🏥 OPD (30–60 min)'
+                              ? '🏥 OPD Queue (Priority 30–60m)'
                               : row.triageCategory === 'ROUTINE'
-                                ? '🏥 OPD (Within 4 hrs)'
-                                : '🏥 OPD (Elective)'}
+                                ? '🏥 OPD Queue (Standard < 4h)'
+                                : '🏥 OPD Queue (Elective/Refill)'}
                       </span>
                     </TableCell>
                     <TableCell>
@@ -511,16 +524,16 @@ export function CaseQueue({
                         </>
                       ) : row.triageCategory === 'URGENT' || row.triageCategory === 'ORANGE' ? (
                         <>
-                          <span className="font-medium text-red-600 dark:text-red-400">Emergency Unit</span>
+                          <span className="font-medium text-red-600 dark:text-red-400">Emergency Department</span>
                           <span className="block text-[10px] text-muted-foreground">
-                            Emergency Medical Team
+                            Emergency Medical Team (Bypasses OPD)
                           </span>
                         </>
                       ) : (
                         <>
                           <span className="font-medium text-amber-700 dark:text-amber-400">Dr. Anjali Menon</span>
                           <span className="block text-[10px] text-muted-foreground">
-                            OPD Section Doctor
+                            OPD Queue Triage Clinician
                           </span>
                         </>
                       )}

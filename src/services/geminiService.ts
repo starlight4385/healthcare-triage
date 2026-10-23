@@ -3,6 +3,11 @@ import 'server-only';
 import { GoogleGenAI } from '@google/genai';
 import { assertNonDiagnostic } from './mistralService';
 import type { CaseInput } from './mistralService';
+import {
+  isGroqConfigured,
+  transcribeGroqAudio,
+  processVoiceIntakeTurnWithGroq,
+} from './groqService';
 
 /**
  * ============================================================================
@@ -68,11 +73,11 @@ export async function suggestTriageColor(
   const systemInstruction = `You are an expert clinical triage support engine evaluated under standard emergency hospital triage scales (Manchester Triage System / ESI).
 Your task is to analyze the patient's reported symptoms, narrative, duration, observations, warning signs, and lab extracts, and assign an official TRIAGE COLOR CODE:
 
-- RED: Immediate (Acuity 1) — Life-threatening emergency, severe respiratory distress, acute chest pain with cardiac features, altered consciousness, uncontrolled hemorrhage. Priority goal: < 5 min. Clinical routing: Emergency Unit.
-- ORANGE: Very Urgent (Acuity 2) — Very urgent acute condition, severe pain, high-risk presentation, rapid progression potential, severe dehydration, acute neurological signs. Priority goal: < 15 min. Clinical routing: Emergency Unit.
-- YELLOW: Urgent Review (Acuity 3) — Serious symptoms requiring prompt clinical evaluation (30–60 min) but physiologically stable, moderate pain, high fever without shock. Clinical routing: OPD Section (Dr. Anjali Menon).
-- GREEN: Routine (Acuity 4) — Mild symptoms, chronic complaints without acute deterioration, walking wounded (within 4 hrs). Clinical routing: OPD Section (Dr. Anjali Menon).
-- BLUE: Referral (Acuity 5) — Non-urgent, chronic condition suitable for elective outpatient follow-up or specialized tertiary transfer. Clinical routing: OPD Section (Dr. Anjali Menon).
+- RED: Immediate (Acuity 1) — Life-threatening emergency, severe respiratory distress, acute chest pain with cardiac features, altered consciousness, uncontrolled hemorrhage. Priority goal: < 5 min. Clinical routing: Emergency Department (Direct Fast-Track, Bypasses OPD).
+- ORANGE: Very Urgent (Acuity 2) — Very urgent acute condition, severe pain, high-risk presentation, rapid progression potential, severe dehydration, acute neurological signs. Priority goal: < 15 min. Clinical routing: Emergency Department (Direct Fast-Track, Bypasses OPD).
+- YELLOW: Urgent Review (Acuity 3) — Serious symptoms requiring prompt clinical evaluation (30–60 min) but physiologically stable, moderate pain, high fever without shock. Clinical routing: OPD Queue Triage (Priority).
+- GREEN: Routine (Acuity 4) — Mild symptoms, chronic complaints without acute deterioration, walking wounded (within 4 hrs). Clinical routing: OPD Queue Triage (Standard).
+- BLUE: Referral (Acuity 5) — Non-urgent, chronic condition suitable for elective outpatient follow-up or specialized tertiary transfer. Clinical routing: OPD Queue Triage (Elective / Fast-Track).
 
 CRITICAL SAFETY RULES:
 - Do NOT diagnose any specific condition (e.g. do not say "patient has myocardial infarction").
@@ -559,19 +564,52 @@ export async function processVoiceIntakeTurn(
   // 1. Transcribe audio if provided
   let patientText = input.patientText?.trim() || null;
   if (!patientText && input.audioBuffer && input.audioBuffer.length > 0) {
-    const transcription = await transcribeGeminiAudio(
-      input.audioBuffer,
-      input.audioMimeType || 'audio/webm',
-      { language: targetLanguage },
-    );
-    if (transcription?.text) {
-      patientText = transcription.text.trim();
+    try {
+      const transcription = await transcribeGeminiAudio(
+        input.audioBuffer,
+        input.audioMimeType || 'audio/webm',
+        { language: targetLanguage },
+      );
+      if (transcription?.text) {
+        patientText = transcription.text.trim();
+      }
+    } catch {
+      // ignore
+    }
+
+    // Fallback to Groq Whisper if Gemini audio STT was empty or unavailable
+    if (!patientText && isGroqConfigured()) {
+      try {
+        const groqSTT = await transcribeGroqAudio(
+          input.audioBuffer,
+          input.audioMimeType || 'audio/webm',
+          { language: targetLanguage },
+        );
+        if (groqSTT?.text) {
+          patientText = groqSTT.text.trim();
+        }
+      } catch (sttErr) {
+        console.warn('[geminiService] Groq audio transcription fallback failed:', sttErr);
+      }
     }
   }
+
+  // Multilingual curated opening greetings for fail-safe instant start
+  const DEFAULT_GREETINGS: Record<string, string> = {
+    en: 'Hello, I am your Novum healthcare intake assistant. What main problem or symptoms brought you in today?',
+    hi: 'नमस्ते। मैं नोवम हेल्थकेयर सहायक हूँ। आज आपको क्या परेशानी या मुख्य लक्षण महसूस हो रहे हैं?',
+    or: 'ନମସ୍କାର, ମୁଁ ଆପଣଙ୍କର ନୋଭମ୍ ସ୍ୱାସ୍ଥ୍ୟ ସହାୟକ। ଆଜି ଆପଣଙ୍କୁ କେଉଁ ସମସ୍ୟା ବା ଲକ୍ଷଣ ଅସୁବିଧାରେ ପକାଉଛି?',
+    bn: 'নমস্কার, আমি আপনার নভাম স্বাস্থ্য সহকারী। আজ আপনার কি সমস্যা বা লক্ষণ হচ্ছে?',
+    te: 'నమస్కారం, నేను మీ నోవమ్ హెల్త్‌కేర్ సహాయకుడిని. ఈ రోజు మీకు ఏ సమస్య లేదా లక్షణాలు ఉన్నాయి?',
+    ta: 'வணக்கம், நான் உங்கள் நோவம் சுகாதார உதவியாளர். இன்று உங்களுக்கு என்ன பிரச்சனை அல்லது அறிகுறிகள் உள்ளன?',
+    es: 'Hola, soy su asistente de triaje de Novum. ¿Cuál es el problema principal o síntoma que lo trae hoy?',
+  };
 
   // 2. Handle Opening Turn ('start')
   if (input.action === 'start' || (!patientText && (!input.history || input.history.length === 0))) {
     const missing = getMissing();
+    let agentText = DEFAULT_GREETINGS[targetLanguage] || DEFAULT_GREETINGS.en;
+
     const prompt = `You are a warm, compassionate medical intake assistant named Novum Voice Assistant.
 The patient is beginning their intake triage consultation.
 Language: "${targetLanguage}" (e.g. Hindi if hi, Odia if or, Bengali if bn, English if en).
@@ -586,31 +624,33 @@ Keep it under 25 words. Do not diagnose. Be clear, warm, and natural. Return ONL
         contents: prompt,
         config: { temperature: 0.3 },
       });
-      const agentText =
-        resp.text?.trim() ||
-        (targetLanguage === 'hi'
-          ? 'नमस्ते। मैं नोवम हेल्थकेयर सहायक हूँ। आज आपको क्या परेशानी या लक्षण महसूस हो रहे हैं?'
-          : 'Hello, I am your Novum healthcare intake assistant. What main problem or symptoms brought you in today?');
+      if (resp.text?.trim()) {
+        agentText = resp.text.trim();
+      }
+    } catch (llmErr) {
+      console.warn('[geminiService] Gemini start greeting LLM unavailable (e.g. 503 high demand), using standard greeting:', llmErr);
+    }
 
-      const speech = await generateGeminiSpeech(agentText, {
+    let speech: GeminiSpeechResult | null = null;
+    try {
+      speech = await generateGeminiSpeech(agentText, {
         voiceName: 'Aoede',
         language: targetLanguage,
       });
-
-      return {
-        patientText: null,
-        agentText,
-        audioBase64: speech?.audioBase64 || null,
-        mimeType: speech?.mimeType || 'audio/wav',
-        collected,
-        missing,
-        complete: missing.length === 0,
-        model: modelName,
-      };
-    } catch (err) {
-      console.error('[geminiService] Voice intake start failed:', err);
-      return null;
+    } catch (ttsErr) {
+      console.warn('[geminiService] Gemini TTS generation failed:', ttsErr);
     }
+
+    return {
+      patientText: null,
+      agentText,
+      audioBase64: speech?.audioBase64 || null,
+      mimeType: speech?.mimeType || 'audio/wav',
+      collected,
+      missing,
+      complete: missing.length === 0,
+      model: modelName,
+    };
   }
 
   // 3. Conversational Turn: Extract updates and formulate next question
@@ -657,6 +697,10 @@ RULES:
   "nextQuestion": "The next concise question or closing statement in ${targetLanguage}"
 }`;
 
+  let parsed: { updates?: Record<string, string | null>; nextQuestion?: string } | null = null;
+  let activeModel = modelName;
+
+  // Attempt 1: Gemini 3.8 Flash
   try {
     const turnResp = await ai.models.generateContent({
       model: modelName,
@@ -667,63 +711,91 @@ RULES:
       },
     });
 
-    const parsed = JSON.parse(turnResp.text?.trim() || '{}') as {
-      updates?: Record<string, string | null>;
-      nextQuestion?: string;
-    };
+    if (turnResp.text?.trim()) {
+      parsed = JSON.parse(turnResp.text.trim());
+    }
+  } catch (geminiErr) {
+    console.warn('[geminiService] Gemini turn extraction unavailable (e.g. 503 high demand), falling back to Groq:', geminiErr);
+  }
 
-    // Apply updates
-    if (parsed.updates) {
-      for (const [key, val] of Object.entries(parsed.updates)) {
-        if (
-          VOICE_INTAKE_REQUIRED_FIELDS.includes(key as VoiceIntakeField) &&
-          typeof val === 'string' &&
-          val.trim().length > 0 &&
-          val.toLowerCase() !== 'null'
-        ) {
-          collected[key as VoiceIntakeField] = val.trim();
-        }
+  // Attempt 2: Groq LPU (qwen/qwen3.8-27b)
+  if (!parsed && isGroqConfigured()) {
+    try {
+      parsed = await processVoiceIntakeTurnWithGroq(extractionPrompt);
+      if (parsed) {
+        activeModel = 'groq:qwen/qwen3.8-27b';
+      }
+    } catch (groqErr) {
+      console.warn('[geminiService] Groq turn extraction fallback failed:', groqErr);
+    }
+  }
+
+  // Attempt 3: Deterministic fallback if both Gemini and Groq are temporarily unreachable
+  if (!parsed) {
+    const targetField = currentMissing[0] || 'chief_complaint';
+    const label = VOICE_INTAKE_FIELD_LABELS[targetField];
+    parsed = {
+      updates: patientText && currentMissing[0] ? { [currentMissing[0]]: patientText } : {},
+      nextQuestion:
+        targetLanguage === 'hi'
+          ? `कृपया मुझे बताएं: ${label}?`
+          : `Could you please tell me about your ${label}?`,
+    };
+  }
+
+  // Apply updates to collected intake fields
+  if (parsed.updates) {
+    for (const [key, val] of Object.entries(parsed.updates)) {
+      if (
+        VOICE_INTAKE_REQUIRED_FIELDS.includes(key as VoiceIntakeField) &&
+        typeof val === 'string' &&
+        val.trim().length > 0 &&
+        val.toLowerCase() !== 'null'
+      ) {
+        collected[key as VoiceIntakeField] = val.trim();
       }
     }
+  }
 
-    const updatedMissing = getMissing();
-    const isComplete = updatedMissing.length === 0;
+  const updatedMissing = getMissing();
+  const isComplete = updatedMissing.length === 0;
 
-    let agentText = parsed.nextQuestion?.trim() || '';
-    if (!agentText) {
-      if (isComplete) {
-        agentText =
-          targetLanguage === 'hi'
+  let agentText = parsed.nextQuestion?.trim() || '';
+  if (!agentText) {
+    if (isComplete) {
+      agentText =
+        targetLanguage === 'hi'
           ? 'धन्यवाद! आपकी प्राथमिक जानकारी दर्ज कर ली गई है। कृपया डॉक्टर की समीक्षा के लिए आगे बढ़ें।'
           : 'Thank you! All required intake details have been noted. Please proceed to review your symptoms.';
-      } else {
-        const nextTarget = updatedMissing[0];
-        const label = VOICE_INTAKE_FIELD_LABELS[nextTarget];
-        agentText =
-          targetLanguage === 'hi'
-            ? `कृपया मुझे बताएं: ${label}?`
-            : `Could you please tell me about your ${label}?`;
-      }
+    } else {
+      const nextTarget = updatedMissing[0];
+      const label = VOICE_INTAKE_FIELD_LABELS[nextTarget];
+      agentText =
+        targetLanguage === 'hi'
+          ? `कृपया मुझे बताएं: ${label}?`
+          : `Could you please tell me about your ${label}?`;
     }
+  }
 
-    // Generate natural Gemini voice speech for the agent's turn
-    const speech = await generateGeminiSpeech(agentText, {
+  // Generate natural Gemini voice speech for the agent's turn
+  let speech: GeminiSpeechResult | null = null;
+  try {
+    speech = await generateGeminiSpeech(agentText, {
       voiceName: 'Aoede',
       language: targetLanguage,
     });
-
-    return {
-      patientText,
-      agentText,
-      audioBase64: speech?.audioBase64 || null,
-      mimeType: speech?.mimeType || 'audio/wav',
-      collected,
-      missing: updatedMissing,
-      complete: isComplete,
-      model: modelName,
-    };
-  } catch (err) {
-    console.error('[geminiService] Voice intake turn processing failed:', err);
-    return null;
+  } catch (ttsErr) {
+    console.warn('[geminiService] Gemini TTS generation failed:', ttsErr);
   }
+
+  return {
+    patientText,
+    agentText,
+    audioBase64: speech?.audioBase64 || null,
+    mimeType: speech?.mimeType || 'audio/wav',
+    collected,
+    missing: updatedMissing,
+    complete: isComplete,
+    model: activeModel,
+  };
 }

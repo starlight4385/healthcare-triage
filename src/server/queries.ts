@@ -30,6 +30,7 @@ export interface CaseListFilters {
   categories?: string[];
   search?: string;
   urgentOnly?: boolean;
+  emergencyOnly?: boolean;
   awaitingInfo?: boolean;
   take?: number;
   skip?: number;
@@ -54,7 +55,9 @@ function caseWhere(filters: CaseListFilters) {
 
   if (filters.statuses?.length) where.status = { in: filters.statuses };
   if (filters.categories?.length) where.triageCategory = { in: filters.categories };
-  if (filters.urgentOnly) where.triageCategory = TRIAGE_CATEGORY.URGENT;
+  if (filters.urgentOnly || filters.emergencyOnly) {
+    where.triageCategory = { in: [TRIAGE_CATEGORY.URGENT, TRIAGE_CATEGORY.ORANGE] };
+  }
   if (filters.awaitingInfo) where.status = CASE_STATUS.AWAITING_INFORMATION;
 
   if (filters.search) {
@@ -225,7 +228,11 @@ export const getShellCounts = cache(async (user: AuthUser): Promise<ShellCountsD
 
   const [urgent, assigned, followUps, notifications] = await Promise.all([
     prisma.case.count({
-      where: { ...facilityFilter, triageCategory: TRIAGE_CATEGORY.URGENT, status: { in: OPEN_STATUSES } },
+      where: {
+        ...facilityFilter,
+        triageCategory: { in: [TRIAGE_CATEGORY.URGENT, TRIAGE_CATEGORY.ORANGE] },
+        status: { in: OPEN_STATUSES },
+      },
     }),
     prisma.case.count({ where: { assignedToId: user.id, status: { in: OPEN_STATUSES } } }),
     prisma.followUp.count({
@@ -257,110 +264,171 @@ async function statusCounts(where: Record<string, unknown>) {
   return map;
 }
 
-export async function getHealthWorkerDashboard(user: AuthUser) {
+export async function getHealthWorkerSummary(user: AuthUser) {
   const facilityId = user.facilityId ?? '__none__';
 
-  const [statuses, categories, urgentCases, readyForReview, awaitingInfo, todaysCount, followUps] =
-    await Promise.all([
-      statusCounts({ facilityId }),
-      prisma.case.groupBy({ by: ['triageCategory'], where: { facilityId }, _count: { _all: true } }),
-      prisma.case.findMany({
-        where: {
-          facilityId,
-          triageCategory: TRIAGE_CATEGORY.URGENT,
-          status: { in: OPEN_STATUSES },
-        },
-        orderBy: { lastActivityAt: 'desc' },
-        take: 6,
-        select: CASE_LIST_SELECT,
-      }),
-      prisma.case.findMany({
-        where: { facilityId, status: CASE_STATUS.READY_FOR_REVIEW },
-        orderBy: { lastActivityAt: 'desc' },
-        take: 8,
-        select: CASE_LIST_SELECT,
-      }),
-      prisma.case.count({ where: { facilityId, status: CASE_STATUS.AWAITING_INFORMATION } }),
-      prisma.case.count({
-        where: { facilityId, createdAt: { gte: startOfToday() } },
-      }),
-      prisma.followUp.findMany({
-        where: { facilityId, status: { in: ['SCHEDULED', 'DUE'] } },
-        orderBy: { dueDate: 'asc' },
-        take: 5,
-        include: { case: { select: { id: true, caseCode: true, patient: { select: { fullName: true } } } } },
-      }),
-    ]);
+  const [statuses, categories, todaysCount, followUpsCount] = await Promise.all([
+    statusCounts({ facilityId }),
+    prisma.case.groupBy({ by: ['triageCategory'], where: { facilityId }, _count: { _all: true } }),
+    prisma.case.count({
+      where: { facilityId, createdAt: { gte: startOfToday() } },
+    }),
+    prisma.followUp.count({
+      where: { facilityId, status: { in: ['SCHEDULED', 'DUE'] } },
+    }),
+  ]);
 
   const categoryMap: Record<string, number> = {};
   for (const row of categories) categoryMap[row.triageCategory] = row._count._all;
 
   const newCases = (statuses[CASE_STATUS.NEW] ?? 0) + (statuses[CASE_STATUS.PROCESSING] ?? 0);
+  const urgentFlags =
+    (categoryMap[TRIAGE_CATEGORY.URGENT] ?? 0) + (categoryMap[TRIAGE_CATEGORY.ORANGE] ?? 0);
 
   return {
     cards: {
       newCases,
       waitingForReview: statuses[CASE_STATUS.READY_FOR_REVIEW] ?? 0,
-      urgentFlags: categoryMap[TRIAGE_CATEGORY.URGENT] ?? 0,
-      awaitingInformation: awaitingInfo,
-      followUps: followUps.length,
+      urgentFlags,
+      awaitingInformation: statuses[CASE_STATUS.AWAITING_INFORMATION] ?? 0,
+      followUps: followUpsCount,
       submittedToday: todaysCount,
     },
     statuses,
     categories: categoryMap,
+  };
+}
+
+export async function getHealthWorkerUrgentCases(facilityId: string) {
+  return prisma.case.findMany({
+    where: {
+      facilityId,
+      triageCategory: { in: [TRIAGE_CATEGORY.URGENT, TRIAGE_CATEGORY.ORANGE] },
+      status: { in: OPEN_STATUSES },
+    },
+    orderBy: { lastActivityAt: 'desc' },
+    take: 6,
+    select: CASE_LIST_SELECT,
+  });
+}
+
+export async function getHealthWorkerReadyForReview(facilityId: string) {
+  return prisma.case.findMany({
+    where: { facilityId, status: CASE_STATUS.READY_FOR_REVIEW },
+    orderBy: { lastActivityAt: 'desc' },
+    take: 8,
+    select: CASE_LIST_SELECT,
+  });
+}
+
+export async function getFacilityFollowUps(facilityId: string, take = 5) {
+  return prisma.followUp.findMany({
+    where: { facilityId, status: { in: ['SCHEDULED', 'DUE'] } },
+    orderBy: { dueDate: 'asc' },
+    take,
+    include: { case: { select: { id: true, caseCode: true, patient: { select: { fullName: true } } } } },
+  });
+}
+
+export async function getHealthWorkerDashboard(user: AuthUser) {
+  const facilityId = user.facilityId ?? '__none__';
+
+  const [summary, urgentCases, readyForReview, followUps] = await Promise.all([
+    getHealthWorkerSummary(user),
+    getHealthWorkerUrgentCases(facilityId),
+    getHealthWorkerReadyForReview(facilityId),
+    getFacilityFollowUps(facilityId, 5),
+  ]);
+
+  return {
+    cards: summary.cards,
+    statuses: summary.statuses,
+    categories: summary.categories,
     urgentCases,
     readyForReview,
     upcomingFollowUps: followUps,
   };
 }
 
-export async function getNurseDashboard(user: AuthUser) {
+export async function getNurseSummary(user: AuthUser) {
   const facilityId = user.facilityId ?? '__none__';
 
-  const [assigned, awaitingReview, urgent, missingInfo, forwarded, followUps] = await Promise.all([
-    prisma.case.findMany({
-      where: { assignedToId: user.id, status: { in: OPEN_STATUSES } },
-      orderBy: { lastActivityAt: 'desc' },
-      take: 8,
-      select: CASE_LIST_SELECT,
+  const [statuses, categories, assignedCount, followUpsCount] = await Promise.all([
+    statusCounts({ facilityId }),
+    prisma.case.groupBy({
+      by: ['triageCategory'],
+      where: { facilityId, status: { in: OPEN_STATUSES } },
+      _count: { _all: true },
     }),
     prisma.case.count({
-      where: { facilityId, status: CASE_STATUS.UNDER_NURSE_REVIEW },
+      where: { assignedToId: user.id, status: { in: OPEN_STATUSES } },
     }),
-    prisma.case.findMany({
-      where: {
-        facilityId,
-        status: { in: OPEN_STATUSES },
-        triageCategory: TRIAGE_CATEGORY.URGENT,
-      },
-      orderBy: { lastActivityAt: 'desc' },
-      take: 8,
-      select: CASE_LIST_SELECT,
-    }),
-    prisma.case.findMany({
-      where: { facilityId, status: CASE_STATUS.AWAITING_INFORMATION },
-      orderBy: { lastActivityAt: 'desc' },
-      take: 6,
-      select: CASE_LIST_SELECT,
-    }),
-    prisma.case.count({ where: { facilityId, status: CASE_STATUS.UNDER_DOCTOR_REVIEW } }),
-    prisma.followUp.findMany({
+    prisma.followUp.count({
       where: { facilityId, status: { in: ['SCHEDULED', 'DUE'] } },
-      orderBy: { dueDate: 'asc' },
-      take: 5,
-      include: { case: { select: { id: true, caseCode: true, patient: { select: { fullName: true } } } } },
     }),
   ]);
 
+  const catMap: Record<string, number> = {};
+  for (const row of categories) catMap[row.triageCategory] = row._count._all;
+
+  const urgentFlags = (catMap[TRIAGE_CATEGORY.URGENT] ?? 0) + (catMap[TRIAGE_CATEGORY.ORANGE] ?? 0);
+
   return {
     cards: {
-      assigned: assigned.length,
-      pendingReviews: awaitingReview,
-      urgentFlags: urgent.length,
-      missingInformation: missingInfo.length,
-      forwardedToDoctor: forwarded,
-      followUps: followUps.length,
+      assigned: assignedCount,
+      pendingReviews: statuses[CASE_STATUS.UNDER_NURSE_REVIEW] ?? 0,
+      urgentFlags,
+      missingInformation: statuses[CASE_STATUS.AWAITING_INFORMATION] ?? 0,
+      forwardedToDoctor: statuses[CASE_STATUS.UNDER_DOCTOR_REVIEW] ?? 0,
+      followUps: followUpsCount,
     },
+  };
+}
+
+export async function getNurseAssignedCases(userId: string) {
+  return prisma.case.findMany({
+    where: { assignedToId: userId, status: { in: OPEN_STATUSES } },
+    orderBy: { lastActivityAt: 'desc' },
+    take: 8,
+    select: CASE_LIST_SELECT,
+  });
+}
+
+export async function getNurseUrgentCases(facilityId: string) {
+  return prisma.case.findMany({
+    where: {
+      facilityId,
+      status: { in: OPEN_STATUSES },
+      triageCategory: { in: [TRIAGE_CATEGORY.URGENT, TRIAGE_CATEGORY.ORANGE] },
+    },
+    orderBy: { lastActivityAt: 'desc' },
+    take: 8,
+    select: CASE_LIST_SELECT,
+  });
+}
+
+export async function getNurseMissingInfoCases(facilityId: string) {
+  return prisma.case.findMany({
+    where: { facilityId, status: CASE_STATUS.AWAITING_INFORMATION },
+    orderBy: { lastActivityAt: 'desc' },
+    take: 6,
+    select: CASE_LIST_SELECT,
+  });
+}
+
+export async function getNurseDashboard(user: AuthUser) {
+  const facilityId = user.facilityId ?? '__none__';
+
+  const [summary, assigned, urgent, missingInfo, followUps] = await Promise.all([
+    getNurseSummary(user),
+    getNurseAssignedCases(user.id),
+    getNurseUrgentCases(facilityId),
+    getNurseMissingInfoCases(facilityId),
+    getFacilityFollowUps(facilityId, 5),
+  ]);
+
+  return {
+    cards: summary.cards,
     assigned,
     urgent,
     missingInfo,
@@ -368,57 +436,91 @@ export async function getNurseDashboard(user: AuthUser) {
   };
 }
 
-export async function getDoctorDashboard(user: AuthUser) {
+export async function getDoctorSummary(user: AuthUser) {
   const facilityId = user.facilityId ?? '__none__';
 
-  const [awaitingReview, urgent, referrals, followUps, completed] = await Promise.all([
-    prisma.case.findMany({
-      where: {
-        facilityId,
-        status: { in: [CASE_STATUS.UNDER_DOCTOR_REVIEW, CASE_STATUS.READY_FOR_REVIEW] },
-      },
-      orderBy: { lastActivityAt: 'desc' },
-      take: 10,
-      select: CASE_LIST_SELECT,
+  const [statuses, categories, referralsCount, followUpsCount, completed] = await Promise.all([
+    statusCounts({ facilityId }),
+    prisma.case.groupBy({
+      by: ['triageCategory'],
+      where: { facilityId, status: { in: OPEN_STATUSES } },
+      _count: { _all: true },
     }),
-    prisma.case.findMany({
-      where: {
-        facilityId,
-        status: { in: OPEN_STATUSES },
-        triageCategory: TRIAGE_CATEGORY.URGENT,
-      },
-      orderBy: { lastActivityAt: 'desc' },
-      take: 8,
-      select: CASE_LIST_SELECT,
-    }),
-    prisma.referral.findMany({
-      where: { fromFacilityId: facilityId },
-      orderBy: { createdAt: 'desc' },
-      take: 6,
-      include: {
-        case: { select: { id: true, caseCode: true, patient: { select: { fullName: true } } } },
-        toFacility: { select: { name: true } },
-      },
-    }),
-    prisma.followUp.findMany({
-      where: { facilityId, status: { in: ['SCHEDULED', 'DUE'] } },
-      orderBy: { dueDate: 'asc' },
-      take: 6,
-      include: { case: { select: { id: true, caseCode: true, patient: { select: { fullName: true } } } } },
-    }),
+    prisma.referral.count({ where: { fromFacilityId: facilityId } }),
+    prisma.followUp.count({ where: { facilityId, status: { in: ['SCHEDULED', 'DUE'] } } }),
     prisma.case.count({
       where: { facilityId, status: { in: [CASE_STATUS.CLOSED, CASE_STATUS.CONTINUE_AT_FACILITY] } },
     }),
   ]);
 
+  const catMap: Record<string, number> = {};
+  for (const row of categories) catMap[row.triageCategory] = row._count._all;
+
+  const awaitingReview =
+    (statuses[CASE_STATUS.UNDER_DOCTOR_REVIEW] ?? 0) + (statuses[CASE_STATUS.READY_FOR_REVIEW] ?? 0);
+  const urgent = (catMap[TRIAGE_CATEGORY.URGENT] ?? 0) + (catMap[TRIAGE_CATEGORY.ORANGE] ?? 0);
+
   return {
     cards: {
-      awaitingReview: awaitingReview.length,
-      urgent: urgent.length,
-      referrals: referrals.length,
-      followUps: followUps.length,
+      awaitingReview,
+      urgent,
+      referrals: referralsCount,
+      followUps: followUpsCount,
       completedReviews: completed,
     },
+  };
+}
+
+export async function getDoctorAwaitingReviewCases(facilityId: string) {
+  return prisma.case.findMany({
+    where: {
+      facilityId,
+      status: { in: [CASE_STATUS.UNDER_DOCTOR_REVIEW, CASE_STATUS.READY_FOR_REVIEW] },
+    },
+    orderBy: { lastActivityAt: 'desc' },
+    take: 10,
+    select: CASE_LIST_SELECT,
+  });
+}
+
+export async function getDoctorUrgentCases(facilityId: string) {
+  return prisma.case.findMany({
+    where: {
+      facilityId,
+      status: { in: OPEN_STATUSES },
+      triageCategory: { in: [TRIAGE_CATEGORY.URGENT, TRIAGE_CATEGORY.ORANGE] },
+    },
+    orderBy: { lastActivityAt: 'desc' },
+    take: 8,
+    select: CASE_LIST_SELECT,
+  });
+}
+
+export async function getDoctorReferrals(facilityId: string) {
+  return prisma.referral.findMany({
+    where: { fromFacilityId: facilityId },
+    orderBy: { createdAt: 'desc' },
+    take: 6,
+    include: {
+      case: { select: { id: true, caseCode: true, patient: { select: { fullName: true } } } },
+      toFacility: { select: { name: true } },
+    },
+  });
+}
+
+export async function getDoctorDashboard(user: AuthUser) {
+  const facilityId = user.facilityId ?? '__none__';
+
+  const [summary, awaitingReview, urgent, referrals, followUps] = await Promise.all([
+    getDoctorSummary(user),
+    getDoctorAwaitingReviewCases(facilityId),
+    getDoctorUrgentCases(facilityId),
+    getDoctorReferrals(facilityId),
+    getFacilityFollowUps(facilityId, 6),
+  ]);
+
+  return {
+    cards: summary.cards,
     awaitingReview,
     urgent,
     referrals,
@@ -437,25 +539,15 @@ export async function getMedicalOfficerDashboard(user: AuthUser, days = 30) {
   const where: Record<string, unknown> = scoped ? { facilityId: user.facilityId ?? '__none__' } : {};
   const since = new Date(Date.now() - days * 86_400_000);
 
-  const [total, today, pending, urgent, referralCount, followUpCount, rows, facilities] =
+  // Group case counts to compute total, pending, and urgent in a single query
+  const [caseGroups, today, referralCount, followUpCount, rows, facilities] =
     await Promise.all([
-      prisma.case.count({ where }),
+      prisma.case.groupBy({
+        by: ['status', 'triageCategory'],
+        where,
+        _count: { _all: true },
+      }),
       prisma.case.count({ where: { ...where, createdAt: { gte: startOfToday() } } }),
-      prisma.case.count({
-        where: {
-          ...where,
-          status: {
-            in: [
-              CASE_STATUS.READY_FOR_REVIEW,
-              CASE_STATUS.UNDER_NURSE_REVIEW,
-              CASE_STATUS.UNDER_DOCTOR_REVIEW,
-            ],
-          },
-        },
-      }),
-      prisma.case.count({
-        where: { ...where, triageCategory: TRIAGE_CATEGORY.URGENT, status: { in: OPEN_STATUSES } },
-      }),
       prisma.referral.count({ where: scoped ? { fromFacilityId: user.facilityId ?? '__none__' } : {} }),
       prisma.followUp.count({
         where: { ...(scoped ? { facilityId: user.facilityId ?? '__none__' } : {}), status: { in: ['SCHEDULED', 'DUE'] } },
@@ -479,6 +571,28 @@ export async function getMedicalOfficerDashboard(user: AuthUser, days = 30) {
         orderBy: { name: 'asc' },
       }),
     ]);
+
+  let total = 0;
+  let pending = 0;
+  let urgent = 0;
+  const pendingStatuses = new Set<string>([
+    CASE_STATUS.READY_FOR_REVIEW,
+    CASE_STATUS.UNDER_NURSE_REVIEW,
+    CASE_STATUS.UNDER_DOCTOR_REVIEW,
+  ]);
+  const urgentCategories = new Set<string>([TRIAGE_CATEGORY.URGENT, TRIAGE_CATEGORY.ORANGE]);
+  const openStatuses = new Set<string>(OPEN_STATUSES);
+
+  for (const group of caseGroups) {
+    const count = group._count._all;
+    total += count;
+    if (pendingStatuses.has(group.status)) {
+      pending += count;
+    }
+    if (urgentCategories.has(group.triageCategory) && openStatuses.has(group.status)) {
+      urgent += count;
+    }
+  }
 
   // --- aggregations -------------------------------------------------------
   const byCategory: Record<string, number> = {};
@@ -564,29 +678,51 @@ export async function getMedicalOfficerDashboard(user: AuthUser, days = 30) {
 }
 
 export async function getAdminDashboard() {
-  const [users, activeUsers, facilities, cases, closedCases, auditToday] = await Promise.all([
-    prisma.user.count(),
-    prisma.user.count({ where: { isActive: true } }),
-    prisma.facility.count(),
-    prisma.case.count(),
-    prisma.case.count({ where: { status: CASE_STATUS.CLOSED } }),
+  const [userStats, facilitiesByType, caseStats, auditToday] = await Promise.all([
+    prisma.user.groupBy({
+      by: ['isActive', 'roleKey'],
+      _count: { _all: true },
+    }),
+    prisma.facility.groupBy({
+      by: ['type'],
+      _count: { _all: true },
+    }),
+    prisma.case.groupBy({
+      by: ['status'],
+      _count: { _all: true },
+    }),
     prisma.auditLog.count({ where: { createdAt: { gte: startOfToday() } } }),
   ]);
 
-  const byRole = await prisma.user.groupBy({
-    by: ['roleKey'],
-    _count: { _all: true },
-  });
+  let users = 0;
+  let activeUsers = 0;
+  const byRole: Record<string, number> = {};
+  for (const row of userStats) {
+    users += row._count._all;
+    if (row.isActive) activeUsers += row._count._all;
+    byRole[row.roleKey] = (byRole[row.roleKey] ?? 0) + row._count._all;
+  }
 
-  const byFacilityType = await prisma.facility.groupBy({
-    by: ['type'],
-    _count: { _all: true },
-  });
+  let facilities = 0;
+  const byFacilityType: Record<string, number> = {};
+  for (const row of facilitiesByType) {
+    facilities += row._count._all;
+    byFacilityType[row.type] = row._count._all;
+  }
+
+  let cases = 0;
+  let closedCases = 0;
+  for (const row of caseStats) {
+    cases += row._count._all;
+    if (row.status === CASE_STATUS.CLOSED) {
+      closedCases += row._count._all;
+    }
+  }
 
   return {
     cards: { users, activeUsers, facilities, cases, closedCases, auditToday },
-    byRole: Object.fromEntries(byRole.map((r) => [r.roleKey, r._count._all])),
-    byFacilityType: Object.fromEntries(byFacilityType.map((r) => [r.type, r._count._all])),
+    byRole,
+    byFacilityType,
   };
 }
 

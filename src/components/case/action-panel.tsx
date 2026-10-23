@@ -698,11 +698,11 @@ export function ActionPanel({
                   onChange={(event) => setPriority(event.target.value)}
                 >
                   {[
-                    { val: '1', label: 'Priority 1 (Immediate < 5 min — Emergency Unit)' },
-                    { val: '2', label: 'Priority 2 (Very Urgent < 15 min — Emergency Unit)' },
-                    { val: '3', label: 'Priority 3 (Urgent Review 30–60 min — Dr. Anjali Menon)' },
-                    { val: '4', label: 'Priority 4 (Routine Within 4 hrs — Dr. Anjali Menon)' },
-                    { val: '5', label: 'Priority 5 (Elective / Transfer — Dr. Anjali Menon)' },
+                    { val: '1', label: 'Priority 1 (Immediate < 5 min — Emergency Department)' },
+                    { val: '2', label: 'Priority 2 (Very Urgent < 15 min — Emergency Department)' },
+                    { val: '3', label: 'Priority 3 (Urgent Review 30–60 min — OPD Queue Triage)' },
+                    { val: '4', label: 'Priority 4 (Routine Within 4 hrs — OPD Queue Triage)' },
+                    { val: '5', label: 'Priority 5 (Elective / Fast-track — OPD Queue Triage)' },
                   ].map((opt) => (
                     <option key={opt.val} value={opt.val}>
                       {opt.label}

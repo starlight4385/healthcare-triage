@@ -246,6 +246,13 @@ model Case {
   @@index([assignedToId])
   @@index([facilityId])
   @@index([workflowState])
+  @@index([facilityId, status])
+  @@index([facilityId, triageCategory, status])
+  @@index([facilityId, createdAt])
+  @@index([assignedToId, status])
+  @@index([status, triageCategory])
+  @@index([facilityId, workflowState])
+  @@index([facilityId, lastActivityAt])
 }
 
 // ------------------------------------------------------- Clinical / derived --
@@ -547,6 +554,8 @@ model FollowUp {
   @@index([caseId])
   @@index([status])
   @@index([dueDate])
+  @@index([facilityId, status, dueDate])
+  @@index([assignedToId, status])
 }
 
 // ------------------------------------------------------- Governance layer --
@@ -575,6 +584,7 @@ model AuditLog {
   @@index([actorId])
   @@index([action])
   @@index([createdAt])
+  @@index([caseId, createdAt])
 }
 
 model Notification {
@@ -599,6 +609,9 @@ model Notification {
   @@index([userId])
   @@index([roleKey])
   @@index([isRead])
+  @@index([userId, isRead])
+  @@index([roleKey, isRead])
+  @@index([facilityId, isRead])
 }
 
 model Setting {

@@ -189,11 +189,11 @@ export function CaseHeader({ caseRecord }: { caseRecord: CaseDetail }) {
                       </div>
                       <div className="flex items-center justify-between">
                         <span className="font-semibold text-foreground">Target Unit:</span>
-                        <span className="font-medium text-foreground">{triageColorInfo.targetUnit ?? (triageColorInfo.isEmergency ? 'Emergency Unit' : 'OPD Section')}</span>
+                        <span className="font-medium text-foreground">{triageColorInfo.targetUnit ?? (triageColorInfo.isEmergency ? 'Emergency Department (Bypasses OPD)' : 'OPD Queue Triage')}</span>
                       </div>
                       <div className="flex items-center justify-between">
                         <span className="font-semibold text-foreground">Attending:</span>
-                        <span className="font-medium text-foreground">{triageColorInfo.assignedDoctor ?? (triageColorInfo.isEmergency ? 'Emergency Medical Team' : 'Dr. Anjali Menon')}</span>
+                        <span className="font-medium text-foreground">{triageColorInfo.assignedDoctor ?? (triageColorInfo.isEmergency ? 'Emergency Medical Team' : 'Dr. Anjali Menon (OPD Clinician)')}</span>
                       </div>
                     </div>
 

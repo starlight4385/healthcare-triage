@@ -68,7 +68,7 @@ export const NAV_BY_ROLE: Record<RoleKey, NavSection[]> = {
           iconKey: 'clipboard',
           requires: ['case:read:facility'],
         },
-        { label: 'Urgent Cases', href: '/cases/urgent', iconKey: 'alert', badgeKey: 'urgent' },
+        { label: 'Emergency Dept', href: '/emergency', iconKey: 'activity', badgeKey: 'urgent' },
       ],
     },
     {
@@ -95,7 +95,7 @@ export const NAV_BY_ROLE: Record<RoleKey, NavSection[]> = {
           iconKey: 'clipboard',
           requires: ['case:read:facility'],
         },
-        { label: 'Urgent Cases', href: '/cases/urgent', iconKey: 'alert', badgeKey: 'urgent' },
+        { label: 'Emergency Dept', href: '/emergency', iconKey: 'activity', badgeKey: 'urgent' },
       ],
     },
     {
@@ -120,7 +120,7 @@ export const NAV_BY_ROLE: Record<RoleKey, NavSection[]> = {
           requires: ['case:read:facility'],
         },
         { label: 'Assigned Cases', href: '/cases/assigned', iconKey: 'checklist', badgeKey: 'assigned' },
-        { label: 'Urgent Cases', href: '/cases/urgent', iconKey: 'alert', badgeKey: 'urgent' },
+        { label: 'Emergency Dept', href: '/emergency', iconKey: 'activity', badgeKey: 'urgent' },
       ],
     },
     {
@@ -141,7 +141,7 @@ export const NAV_BY_ROLE: Record<RoleKey, NavSection[]> = {
         DASHBOARD,
         { label: 'Facility Overview', href: '/facility', iconKey: 'building' },
         { label: 'Cases', href: '/cases', iconKey: 'clipboard', requires: ['case:read:all'] },
-        { label: 'Urgent Cases', href: '/cases/urgent', iconKey: 'alert', badgeKey: 'urgent' },
+        { label: 'Emergency Dept', href: '/emergency', iconKey: 'activity', badgeKey: 'urgent' },
       ],
     },
     {

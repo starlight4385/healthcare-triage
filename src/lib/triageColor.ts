@@ -17,6 +17,7 @@ export interface TriageColorInfo {
   targetUnit?: string;
   assignedDoctor?: string;
   isEmergency?: boolean;
+  routingTrack?: 'EMERGENCY_DEPARTMENT' | 'OPD_QUEUE_TRIAGE';
   rationale?: string;
   model?: string;
 }
@@ -34,6 +35,7 @@ export const TRIAGE_COLOR_META: Record<
     targetUnit: string;
     assignedDoctor: string;
     isEmergency: boolean;
+    routingTrack: 'EMERGENCY_DEPARTMENT' | 'OPD_QUEUE_TRIAGE';
   }
 > = {
   RED: {
@@ -45,9 +47,10 @@ export const TRIAGE_COLOR_META: Record<
     dotClass: 'bg-red-500 animate-pulse',
     borderClass: 'border-red-500/40 shadow-red-500/10',
     defaultResponseTime: '< 5 min',
-    targetUnit: 'Emergency Unit',
+    targetUnit: 'Emergency Department',
     assignedDoctor: 'Emergency Medical Team',
     isEmergency: true,
+    routingTrack: 'EMERGENCY_DEPARTMENT',
   },
   ORANGE: {
     label: 'Very Urgent (Orange)',
@@ -58,9 +61,10 @@ export const TRIAGE_COLOR_META: Record<
     dotClass: 'bg-orange-500',
     borderClass: 'border-orange-500/40 shadow-orange-500/10',
     defaultResponseTime: '< 15 min',
-    targetUnit: 'Emergency Unit',
+    targetUnit: 'Emergency Department',
     assignedDoctor: 'Emergency Medical Team',
     isEmergency: true,
+    routingTrack: 'EMERGENCY_DEPARTMENT',
   },
   YELLOW: {
     label: 'Urgent Review (Yellow)',
@@ -71,9 +75,10 @@ export const TRIAGE_COLOR_META: Record<
     dotClass: 'bg-amber-500',
     borderClass: 'border-amber-500/40 shadow-amber-500/10',
     defaultResponseTime: '30–60 min',
-    targetUnit: 'OPD Section',
-    assignedDoctor: 'Dr. Anjali Menon',
+    targetUnit: 'OPD Queue Triage (Priority)',
+    assignedDoctor: 'Dr. Anjali Menon (OPD Clinician)',
     isEmergency: false,
+    routingTrack: 'OPD_QUEUE_TRIAGE',
   },
   GREEN: {
     label: 'Routine (Green)',
@@ -84,9 +89,10 @@ export const TRIAGE_COLOR_META: Record<
     dotClass: 'bg-emerald-500',
     borderClass: 'border-emerald-500/40 shadow-emerald-500/10',
     defaultResponseTime: 'Within 4 hrs',
-    targetUnit: 'OPD Section',
-    assignedDoctor: 'Dr. Anjali Menon',
+    targetUnit: 'OPD Queue Triage (Standard)',
+    assignedDoctor: 'Dr. Anjali Menon (OPD Clinician)',
     isEmergency: false,
+    routingTrack: 'OPD_QUEUE_TRIAGE',
   },
   BLUE: {
     label: 'Referral (Blue)',
@@ -97,9 +103,10 @@ export const TRIAGE_COLOR_META: Record<
     dotClass: 'bg-blue-500',
     borderClass: 'border-blue-500/40 shadow-blue-500/10',
     defaultResponseTime: 'Elective',
-    targetUnit: 'OPD Section',
-    assignedDoctor: 'Dr. Anjali Menon',
+    targetUnit: 'OPD Queue Triage (Elective / Fast-track)',
+    assignedDoctor: 'Dr. Anjali Menon (OPD Clinician)',
     isEmergency: false,
+    routingTrack: 'OPD_QUEUE_TRIAGE',
   },
 };
 

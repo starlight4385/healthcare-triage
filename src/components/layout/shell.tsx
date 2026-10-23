@@ -7,6 +7,7 @@ import {
   HeartPulse,
   LogOut,
   Menu,
+  Mic,
   PanelLeftClose,
   PanelLeftOpen,
   RefreshCw,
@@ -380,6 +381,17 @@ export function Topbar({ user }: { user: ShellUser }) {
       </div>
 
       <div className="flex items-center gap-2.5">
+        {user.capabilities.includes('case:create') ? (
+          <Link
+            href="/cases/new?mode=voice"
+            className="hidden items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/10 px-2.5 py-1.5 text-xs font-semibold text-primary transition-all hover:bg-primary/20 hover:border-primary/60 sm:inline-flex shadow-sm"
+            title="Start AI Voice Triage Intake"
+          >
+            <Mic className="size-3.5 text-primary" aria-hidden />
+            <span>Voice Intake</span>
+          </Link>
+        ) : null}
+
         <ThemeToggle className="hidden sm:inline-flex" />
 
         {user.isDemoUser ? (

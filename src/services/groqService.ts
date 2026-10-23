@@ -737,3 +737,45 @@ export async function transcribeGroqAudio(
     detectedLanguage: payload.language ?? null,
   };
 }
+
+/**
+ * Fast Groq LPU fallback for voice intake extraction and next question generation.
+ */
+export async function processVoiceIntakeTurnWithGroq(
+  prompt: string,
+): Promise<{ updates?: Record<string, string | null>; nextQuestion?: string } | null> {
+  if (!isGroqConfigured()) return null;
+
+  try {
+    const response = await groqFetch('/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: CONFIG.chatModel,
+        messages: [{ role: 'user', content: prompt }],
+        response_format: { type: 'json_object' },
+        temperature: 0.1,
+      }),
+    });
+
+    if (!response.ok) {
+      return null;
+    }
+
+    const json = (await response.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+
+    const content = json.choices?.[0]?.message?.content;
+    if (!content) return null;
+
+    return JSON.parse(content) as {
+      updates?: Record<string, string | null>;
+      nextQuestion?: string;
+    };
+  } catch (error) {
+    console.warn('[groqService] Voice intake turn fallback failed:', error);
+    return null;
+  }
+}
+

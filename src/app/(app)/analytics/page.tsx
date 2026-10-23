@@ -83,12 +83,12 @@ export default async function AnalyticsPage({
           spark={hasSeries ? recentDaily : undefined}
         />
         <StatCard
-          label="Urgency flags"
+          label="Emergency (ED)"
           value={data.cards.urgent}
           hint={`${data.urgentShare}% of all cases`}
           icon={<AlertTriangle />}
           tone="urgent"
-          href="/cases/urgent"
+          href="/emergency"
           emphasis
         />
         <StatCard

@@ -245,8 +245,24 @@ export function VoiceIntakeAssistant({
         playAudio(data.audioBase64, msgId, data.mimeType);
       }
     } catch (err: unknown) {
-      console.error(err);
-      setStatusText('Could not connect to voice assistant. You can retry or type below.');
+      console.warn('Voice assistant start warning (using fallback greeting):', err);
+      const fallbackGreeting =
+        language === 'hi'
+          ? 'नमस्ते। मैं नोवम हेल्थकेयर सहायक हूँ। आज आपको क्या परेशानी या मुख्य लक्षण महसूस हो रहे हैं?'
+          : language === 'or'
+          ? 'ନମସ୍କାର, ମୁଁ ଆପଣଙ୍କର ନୋଭମ୍ ସ୍ୱାସ୍ଥ୍ୟ ସହାୟକ। ଆଜି ଆପଣଙ୍କୁ କେଉଁ ସମସ୍ୟା ବା ଲକ୍ଷଣ ଅସୁବିଧାରେ ପକାଉଛି?'
+          : language === 'bn'
+          ? 'নমস্কার, আমি আপনার নভাম স্বাস্থ্য সহকারী। আজ আপনার কি সমস্যা বা লক্ষণ হচ্ছে?'
+          : 'Hello, I am your Novum healthcare intake assistant. What main problem or symptoms brought you in today?';
+
+      setMessages([
+        {
+          id: `agent-fallback-${Date.now()}`,
+          role: 'agent',
+          text: fallbackGreeting,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        },
+      ]);
     } finally {
       setIsLoading(false);
       setStatusText(null);
