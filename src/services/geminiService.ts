@@ -340,7 +340,7 @@ export async function generateGeminiSpeech(
     });
 
     const timeoutPromise = new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error('Gemini TTS timed out')), 20000),
+      setTimeout(() => reject(new Error('Gemini TTS timed out')), 6000),
     );
 
     const response = await Promise.race([generatePromise, timeoutPromise]);
@@ -480,6 +480,32 @@ CRITICAL CLINICAL RULES:
 // CONVERSATIONAL VOICE INTAKE AGENT (TRIAGE VOICE LOOP)
 // ============================================================================
 
+import fs from 'fs';
+import path from 'path';
+
+// In-memory cache for static opening greeting audio across languages.
+// Prevents redundant TTS synthesis on every consultation start.
+const GREETING_AUDIO_CACHE = new Map<string, GeminiSpeechResult>();
+
+function loadCachedGreetingAudio(lang: string): GeminiSpeechResult | null {
+  try {
+    const file = path.join(process.cwd(), 'src', 'services', 'voice-cache', `greeting-${lang}.json`);
+    if (fs.existsSync(file)) {
+      const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (parsed.audioBase64) {
+        return {
+          audioBase64: parsed.audioBase64,
+          mimeType: parsed.mimeType || 'audio/wav',
+          model: 'gemini-voice-cache',
+        };
+      }
+    }
+  } catch (err) {
+    console.warn('Could not read cached greeting audio:', err);
+  }
+  return null;
+}
+
 export const VOICE_INTAKE_REQUIRED_FIELDS = [
   'chief_complaint',
   'symptom_onset',
@@ -564,32 +590,35 @@ export async function processVoiceIntakeTurn(
   // 1. Transcribe audio if provided
   let patientText = input.patientText?.trim() || null;
   if (!patientText && input.audioBuffer && input.audioBuffer.length > 0) {
-    try {
-      const transcription = await transcribeGeminiAudio(
-        input.audioBuffer,
-        input.audioMimeType || 'audio/webm',
-        { language: targetLanguage },
-      );
-      if (transcription?.text) {
-        patientText = transcription.text.trim();
-      }
-    } catch {
-      // ignore
-    }
-
-    // Fallback to Groq Whisper if Gemini audio STT was empty or unavailable
-    if (!patientText && isGroqConfigured()) {
+    // Priority 1: Groq Whisper (ultra-fast 150-250ms LPU transcription)
+    if (isGroqConfigured()) {
       try {
         const groqSTT = await transcribeGroqAudio(
           input.audioBuffer,
           input.audioMimeType || 'audio/webm',
           { language: targetLanguage },
         );
-        if (groqSTT?.text) {
+        if (groqSTT?.text && groqSTT.text.trim().length > 0) {
           patientText = groqSTT.text.trim();
         }
       } catch (sttErr) {
-        console.warn('[geminiService] Groq audio transcription fallback failed:', sttErr);
+        console.warn('[geminiService] Groq audio transcription failed, trying Gemini:', sttErr);
+      }
+    }
+
+    // Priority 2: Gemini Multimodal Audio transcription (fallback)
+    if (!patientText) {
+      try {
+        const transcription = await transcribeGeminiAudio(
+          input.audioBuffer,
+          input.audioMimeType || 'audio/webm',
+          { language: targetLanguage },
+        );
+        if (transcription?.text) {
+          patientText = transcription.text.trim();
+        }
+      } catch (geminiSttErr) {
+        console.warn('[geminiService] Gemini audio transcription failed:', geminiSttErr);
       }
     }
   }
@@ -605,40 +634,30 @@ export async function processVoiceIntakeTurn(
     es: 'Hola, soy su asistente de triaje de Novum. ¿Cuál es el problema principal o síntoma que lo trae hoy?',
   };
 
-  // 2. Handle Opening Turn ('start')
+  // 2. Handle Opening Turn ('start') - ZERO LLM latency + Cached instant TTS audio
   if (input.action === 'start' || (!patientText && (!input.history || input.history.length === 0))) {
     const missing = getMissing();
-    let agentText = DEFAULT_GREETINGS[targetLanguage] || DEFAULT_GREETINGS.en;
+    const agentText = DEFAULT_GREETINGS[targetLanguage] || DEFAULT_GREETINGS.en;
 
-    const prompt = `You are a warm, compassionate medical intake assistant named Novum Voice Assistant.
-The patient is beginning their intake triage consultation.
-Language: "${targetLanguage}" (e.g. Hindi if hi, Odia if or, Bengali if bn, English if en).
-
-TASK:
-Greet the patient gently in ${targetLanguage} and ask the very first opening question to find out what problem or primary symptom brought them in today.
-Keep it under 25 words. Do not diagnose. Be clear, warm, and natural. Return ONLY plain text.`;
-
-    try {
-      const resp = await ai.models.generateContent({
-        model: modelName,
-        contents: prompt,
-        config: { temperature: 0.3 },
-      });
-      if (resp.text?.trim()) {
-        agentText = resp.text.trim();
+    let speech: GeminiSpeechResult | null = GREETING_AUDIO_CACHE.get(targetLanguage) || null;
+    if (!speech) {
+      speech = loadCachedGreetingAudio(targetLanguage);
+      if (speech) {
+        GREETING_AUDIO_CACHE.set(targetLanguage, speech);
       }
-    } catch (llmErr) {
-      console.warn('[geminiService] Gemini start greeting LLM unavailable (e.g. 503 high demand), using standard greeting:', llmErr);
     }
-
-    let speech: GeminiSpeechResult | null = null;
-    try {
-      speech = await generateGeminiSpeech(agentText, {
-        voiceName: 'Aoede',
-        language: targetLanguage,
-      });
-    } catch (ttsErr) {
-      console.warn('[geminiService] Gemini TTS generation failed:', ttsErr);
+    if (!speech) {
+      try {
+        speech = await generateGeminiSpeech(agentText, {
+          voiceName: 'Aoede',
+          language: targetLanguage,
+        });
+        if (speech) {
+          GREETING_AUDIO_CACHE.set(targetLanguage, speech);
+        }
+      } catch (ttsErr) {
+        console.warn('[geminiService] Gemini TTS generation failed:', ttsErr);
+      }
     }
 
     return {
@@ -649,7 +668,7 @@ Keep it under 25 words. Do not diagnose. Be clear, warm, and natural. Return ONL
       collected,
       missing,
       complete: missing.length === 0,
-      model: modelName,
+      model: 'instant-cached-greeting',
     };
   }
 
@@ -700,33 +719,42 @@ RULES:
   let parsed: { updates?: Record<string, string | null>; nextQuestion?: string } | null = null;
   let activeModel = modelName;
 
-  // Attempt 1: Gemini 3.8 Flash
-  try {
-    const turnResp = await ai.models.generateContent({
-      model: modelName,
-      contents: extractionPrompt,
-      config: {
-        responseMimeType: 'application/json',
-        temperature: 0.2,
-      },
-    });
-
-    if (turnResp.text?.trim()) {
-      parsed = JSON.parse(turnResp.text.trim());
-    }
-  } catch (geminiErr) {
-    console.warn('[geminiService] Gemini turn extraction unavailable (e.g. 503 high demand), falling back to Groq:', geminiErr);
-  }
-
-  // Attempt 2: Groq LPU (qwen/qwen3.8-27b)
-  if (!parsed && isGroqConfigured()) {
+  // Priority 1: Groq LPU (qwen/qwen3.8-27b) - ULTRA FAST (<600ms)
+  if (isGroqConfigured()) {
     try {
       parsed = await processVoiceIntakeTurnWithGroq(extractionPrompt);
       if (parsed) {
         activeModel = 'groq:qwen/qwen3.8-27b';
       }
     } catch (groqErr) {
-      console.warn('[geminiService] Groq turn extraction fallback failed:', groqErr);
+      console.warn('[geminiService] Groq turn extraction fallback failed, trying Gemini:', groqErr);
+    }
+  }
+
+  // Priority 2: Gemini 3.8 Flash (fallback with safe 7s timeout)
+  if (!parsed) {
+    try {
+      const turnPromise = ai.models.generateContent({
+        model: modelName,
+        contents: extractionPrompt,
+        config: {
+          responseMimeType: 'application/json',
+          temperature: 0.2,
+        },
+      });
+
+      const timeoutPromise = new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('Gemini turn timed out')), 7000),
+      );
+
+      const turnResp = await Promise.race([turnPromise, timeoutPromise]);
+
+      if (turnResp.text?.trim()) {
+        parsed = JSON.parse(turnResp.text.trim());
+        activeModel = modelName;
+      }
+    } catch (geminiErr) {
+      console.warn('[geminiService] Gemini turn extraction unavailable:', geminiErr);
     }
   }
 

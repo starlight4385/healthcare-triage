@@ -56,6 +56,15 @@ export interface VoiceIntakeAssistantProps {
   initialNarrative?: string;
 }
 
+const GREETINGS_BY_LANG: Record<string, string> = {
+  hi: 'नमस्ते! मैं नोवम वॉइस असिस्टेंट हूँ। आज आपको क्या समस्या या तकलीफ़ है, कृपया मुझे बताइए।',
+  or: 'ନମସ୍କାର, ମୁଁ ଆପଣଙ୍କର ନୋଭମ୍ ସ୍ୱାସ୍ଥ୍ୟ ସହାୟକ। ଆଜି ଆପଣଙ୍କୁ କେଉଁ ସମସ୍ୟା ବା ଲକ୍ଷଣ ଅସୁବିଧାରେ ପକାଉଛି?',
+  bn: 'নমস্কার, আমি আপনার নভাম স্বাস্থ্য সহকারী। আজ আপনার কি সমস্যা বা লক্ষণ হচ্ছে?',
+  te: 'నమస్కారం, నేను మీ నోవమ్ హెల్త్‌కేర్ సహాయకుడిని। ఈ రోజు మీకు ఏ సమస్య లేదా లక్షణాలు ఉన్నాయి?',
+  ta: 'வணக்கம், நான் உங்கள் நோவம் சுகாதார உதவியாளர்। இன்று உங்களுக்கு என்ன பிரச்சனை அல்லது அறிகுறிகள் உள்ளன?',
+  en: 'Hello, I am your Novum healthcare intake assistant. What main problem or symptoms brought you in today?',
+};
+
 export function VoiceIntakeAssistant({
   language,
   patientName,
@@ -63,7 +72,16 @@ export function VoiceIntakeAssistant({
   extractedFromDocs,
   initialNarrative,
 }: VoiceIntakeAssistantProps) {
-  const [messages, setMessages] = React.useState<ChatMessage[]>([]);
+  // Instant 0ms greeting display so user never waits for first voice prompt
+  const initialGreetingText = GREETINGS_BY_LANG[language] || GREETINGS_BY_LANG.en;
+  const [messages, setMessages] = React.useState<ChatMessage[]>([
+    {
+      id: 'agent-greeting-initial',
+      role: 'agent',
+      text: initialGreetingText,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    },
+  ]);
   const [collected, setCollected] = React.useState<Record<IntakeFieldId, string>>({
     chief_complaint: '',
     symptom_onset: '',
@@ -193,7 +211,32 @@ export function VoiceIntakeAssistant({
     [],
   );
 
+  const speakWithBrowserFallback = React.useCallback((text: string, lang = 'hi') => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang =
+        lang === 'hi'
+          ? 'hi-IN'
+          : lang === 'bn'
+          ? 'bn-IN'
+          : lang === 'te'
+          ? 'te-IN'
+          : lang === 'ta'
+          ? 'ta-IN'
+          : 'en-US';
+      utterance.rate = 1.0;
+      window.speechSynthesis.speak(utterance);
+    } catch (err) {
+      console.warn('Browser TTS fallback:', err);
+    }
+  }, []);
+
   const stopAudio = React.useCallback(() => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
     if (activeAudioPlayerRef.current) {
       activeAudioPlayerRef.current.pause();
       activeAudioPlayerRef.current = null;
@@ -204,8 +247,6 @@ export function VoiceIntakeAssistant({
   // Start the conversational voice session
   const startSession = React.useCallback(async () => {
     setHasStarted(true);
-    setIsLoading(true);
-    setStatusText('Starting voice intake conversation…');
 
     try {
       const res = await fetch('/api/ai/voice-intake-turn', {
@@ -226,46 +267,30 @@ export function VoiceIntakeAssistant({
       }
 
       const data = json.data;
-      const msgId = `agent-${Date.now()}`;
-      const newAgentMsg: ChatMessage = {
-        id: msgId,
-        role: 'agent',
-        text: data.agentText,
-        audioBase64: data.audioBase64,
-        mimeType: data.mimeType,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      };
+      const initialId = 'agent-greeting-initial';
 
-      setMessages([newAgentMsg]);
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === initialId
+            ? {
+                ...m,
+                text: data.agentText || m.text,
+                audioBase64: data.audioBase64,
+                mimeType: data.mimeType,
+              }
+            : m,
+        ),
+      );
+
       if (data.collected) {
         setCollected(data.collected);
       }
 
       if (autoPlayAudio && data.audioBase64) {
-        playAudio(data.audioBase64, msgId, data.mimeType);
+        playAudio(data.audioBase64, initialId, data.mimeType);
       }
     } catch (err: unknown) {
-      console.warn('Voice assistant start warning (using fallback greeting):', err);
-      const fallbackGreeting =
-        language === 'hi'
-          ? 'नमस्ते। मैं नोवम हेल्थकेयर सहायक हूँ। आज आपको क्या परेशानी या मुख्य लक्षण महसूस हो रहे हैं?'
-          : language === 'or'
-          ? 'ନମସ୍କାର, ମୁଁ ଆପଣଙ୍କର ନୋଭମ୍ ସ୍ୱାସ୍ଥ୍ୟ ସହାୟକ। ଆଜି ଆପଣଙ୍କୁ କେଉଁ ସମସ୍ୟା ବା ଲକ୍ଷଣ ଅସୁବିଧାରେ ପକାଉଛି?'
-          : language === 'bn'
-          ? 'নমস্কার, আমি আপনার নভাম স্বাস্থ্য সহকারী। আজ আপনার কি সমস্যা বা লক্ষণ হচ্ছে?'
-          : 'Hello, I am your Novum healthcare intake assistant. What main problem or symptoms brought you in today?';
-
-      setMessages([
-        {
-          id: `agent-fallback-${Date.now()}`,
-          role: 'agent',
-          text: fallbackGreeting,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        },
-      ]);
-    } finally {
-      setIsLoading(false);
-      setStatusText(null);
+      console.warn('Voice assistant background audio load:', err);
     }
   }, [language, collected, patientName, extractedFromDocs, autoPlayAudio, playAudio]);
 
@@ -275,7 +300,7 @@ export function VoiceIntakeAssistant({
       if (!text && !audioBlob) return;
 
       setIsLoading(true);
-      setStatusText(audioBlob ? 'Transcribing your voice with Gemini…' : 'Thinking…');
+      setStatusText(audioBlob ? 'Listening & processing symptoms…' : 'Analyzing response…');
 
       const userText = text || '';
       let pendingPatientId: string | null = null;
@@ -357,8 +382,12 @@ export function VoiceIntakeAssistant({
 
         setMessages((prev) => [...prev, newAgentMsg]);
 
-        if (autoPlayAudio && data.audioBase64) {
-          playAudio(data.audioBase64, agentMsgId, data.mimeType);
+        if (autoPlayAudio) {
+          if (data.audioBase64) {
+            playAudio(data.audioBase64, agentMsgId, data.mimeType);
+          } else if (data.agentText) {
+            speakWithBrowserFallback(data.agentText, language);
+          }
         }
       } catch (err: unknown) {
         console.error(err);
@@ -372,7 +401,7 @@ export function VoiceIntakeAssistant({
         setStatusText(null);
       }
     },
-    [language, collected, messages, autoPlayAudio, playAudio],
+    [language, collected, messages, autoPlayAudio, playAudio, speakWithBrowserFallback],
   );
 
   // Auto-start on mount if not yet started
@@ -591,7 +620,7 @@ export function VoiceIntakeAssistant({
               >
                 <p className="whitespace-pre-wrap">{msg.text}</p>
 
-                {isAgent && msg.audioBase64 ? (
+                {isAgent ? (
                   <div className="mt-2 flex items-center gap-2 border-t border-primary/20 pt-1.5">
                     <Button
                       type="button"
@@ -601,8 +630,10 @@ export function VoiceIntakeAssistant({
                       onClick={() => {
                         if (isPlayingThis) {
                           stopAudio();
+                        } else if (msg.audioBase64) {
+                          playAudio(msg.audioBase64, msg.id, msg.mimeType);
                         } else {
-                          playAudio(msg.audioBase64!, msg.id, msg.mimeType);
+                          speakWithBrowserFallback(msg.text, language);
                         }
                       }}
                     >
@@ -614,7 +645,7 @@ export function VoiceIntakeAssistant({
                       ) : (
                         <>
                           <Play className="size-3" />
-                          <span>Replay Gemini Voice</span>
+                          <span>{msg.audioBase64 ? 'Replay Gemini Voice' : 'Play Voice'}</span>
                         </>
                       )}
                     </Button>
