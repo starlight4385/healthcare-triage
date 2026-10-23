@@ -340,6 +340,91 @@ body {
     radial-gradient(28rem 22rem at 55% 108%, var(--gradient-mesh-c), transparent 60%);
 }
 
+/* Clinical monitor ECG & radar animations */
+@keyframes ecg-scan {
+  0% {
+    stroke-dashoffset: 400;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes ecg-glow-move {
+  0% {
+    transform: translateX(0);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(380px);
+    opacity: 0;
+  }
+}
+
+@keyframes radar-pulse-wave {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.8;
+  }
+  50% {
+    opacity: 0.35;
+  }
+  100% {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+
+@keyframes heartbeat-thump {
+  0%, 100% {
+    transform: scale(1);
+  }
+  14% {
+    transform: scale(1.18);
+  }
+  28% {
+    transform: scale(1);
+  }
+  42% {
+    transform: scale(1.12);
+  }
+  70% {
+    transform: scale(1);
+  }
+}
+
+@keyframes laser-sweep {
+  0% {
+    left: -100%;
+  }
+  100% {
+    left: 200%;
+  }
+}
+
+.animate-ecg {
+  stroke-dasharray: 400;
+  animation: ecg-scan 2.4s linear infinite;
+}
+
+.animate-heartbeat {
+  animation: heartbeat-thump 1.25s ease-in-out infinite;
+}
+
+.animate-radar {
+  animation: radar-pulse-wave 2.2s cubic-bezier(0.2, 0.8, 0.4, 1) infinite;
+}
+
+.animate-laser {
+  animation: laser-sweep 2.2s ease-in-out infinite;
+}
+
 /* Fine grid overlay, kept very low contrast so it reads as texture. */
 .grid-texture {
   background-image:
