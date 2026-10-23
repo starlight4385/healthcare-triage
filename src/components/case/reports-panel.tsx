@@ -11,6 +11,7 @@ import {
   Pill,
   ScanText,
   ShieldCheck,
+  Sparkles,
   Upload,
 } from 'lucide-react';
 
@@ -440,7 +441,7 @@ export function ReportsPanel({
                         onClick={() => setExpanded(isOpen ? null : report.id)}
                         aria-expanded={isOpen}
                       >
-                        {isOpen ? 'Hide extracted text' : 'Show extracted text'}
+                        {isOpen ? 'Hide clinical report' : 'View clinical report'}
                       </Button>
                     ) : null}
                   </div>
@@ -453,91 +454,66 @@ export function ReportsPanel({
                 ) : null}
 
                 {ocr && isOpen ? (
-                  <div className="space-y-3 border-t border-card-border bg-muted/20 p-3.5">
-                    {/* ------------------------------------------- raw text -- */}
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                          Text read from the document (verbatim)
-                        </p>
-                        <Badge tone="neutral">engine output — never edited</Badge>
-                        {ocr.model ? (
-                          <span className="font-mono text-[10px] text-muted-foreground">
-                            {ocr.model}
+                  <div className="space-y-4 border-t border-card-border bg-muted/20 p-3.5 sm:p-4">
+                    {/* Verification status and header */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-foreground">
+                          Clinical Laboratory Analysis
+                        </span>
+                        {isAiSuggestion ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-violet-500/10 border border-violet-500/20 px-2.5 py-0.5 text-[10px] font-semibold text-violet-700 dark:text-violet-300">
+                            <Sparkles className="size-3 text-violet-500" />
+                            Groq LPU Structured
+                          </span>
+                        ) : ocr.verifiedBy ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                            <ShieldCheck className="size-3 text-emerald-500" />
+                            Clinician Verified
                           </span>
                         ) : null}
                       </div>
-                      {ocr.rawText.trim().length > 0 ? (
-                        <div className="mt-2">
-                          <FormattedOcrViewer rawText={ocr.rawText} model={ocr.model} />
+
+                      {mayVerify ? (
+                        <div className="no-print">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setVerifyFor(report.id);
+                              setVerifyNote('');
+                              setVerifyError(null);
+                            }}
+                            className="h-7 text-xs gap-1"
+                          >
+                            <ShieldCheck className="size-3.5 text-primary" aria-hidden />
+                            Confirm / Verify readings
+                          </Button>
                         </div>
-                      ) : (
-                        <p className="mt-2 rounded-lg border border-dashed border-border p-3 text-[11px] text-muted-foreground">
-                          {ocr.status === OCR_STATUS.FAILED
-                            ? `The engine could not read this document${ocr.errorMessage ? `: ${ocr.errorMessage}` : '.'} Open the original and read it manually.`
-                            : 'No engine text is stored for this report yet.'}
-                        </p>
-                      )}
+                      ) : null}
                     </div>
 
-                    {/* ------------------------------------------------ structured -- */}
-                    {Object.keys(structure).length > 0 ? (
-                      <div
-                        className={
-                          isAiSuggestion
-                            ? 'rounded-xl border border-violet-200/80 bg-gradient-to-b from-violet-50/70 to-card p-3.5 dark:border-violet-500/25 dark:from-violet-500/[0.09]'
-                            : 'rounded-xl border border-[var(--success)]/30 bg-[var(--success-subtle)]/70 p-3.5'
-                        }
-                      >
-                        {isAiSuggestion ? (
-                          <>
-                            <AiAssistBanner label={AI_REVIEW_BANNER} />
-                            <p className="mt-2 text-xs font-semibold text-violet-800 dark:text-violet-200">
-                              AI-structured — verify against the original document
-                            </p>
-                          </>
-                        ) : (
-                          <p className="flex items-center gap-1.5 text-xs font-semibold text-[var(--success)]">
-                            <ShieldCheck className="size-3.5" aria-hidden />
-                            Human-verified reading of this document
-                          </p>
-                        )}
-                        <div className="mt-3">
-                          <StructuredReportBody structure={structure} />
-                        </div>
-                        {typeof structured.verifiedNote === 'string' && structured.verifiedNote ? (
-                          <p className="mt-2 text-[11px] text-muted-foreground">
-                            Reviewer note: {structured.verifiedNote}
-                          </p>
-                        ) : null}
-                        {ocr.verifiedBy ? (
-                          <p className="mt-1 text-[11px] text-muted-foreground">
-                            Verified by {ocr.verifiedBy.fullName}
-                            {ocr.verifiedAt ? ` on ${formatDateTime(ocr.verifiedAt)}` : ''}
-                          </p>
-                        ) : isAiSuggestion ? (
-                          <p className="mt-1 text-[11px] font-medium text-violet-800 dark:text-violet-200">
-                            No person has verified this reading yet.
-                          </p>
-                        ) : null}
-                      </div>
-                    ) : null}
+                    {/* Interactive Structured Clinical Viewer */}
+                    <FormattedOcrViewer
+                      rawText={ocr.rawText}
+                      structure={structure}
+                      model={ocr.model}
+                    />
 
-                    {mayVerify ? (
-                      <div className="no-print">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            setVerifyFor(report.id);
-                            setVerifyNote('');
-                            setVerifyError(null);
-                          }}
-                        >
-                          <ShieldCheck aria-hidden />
-                          Confirm or correct this reading
-                        </Button>
-                      </div>
+                    {typeof structured.verifiedNote === 'string' && structured.verifiedNote ? (
+                      <p className="text-[11px] text-muted-foreground bg-muted/40 p-2.5 rounded-lg border border-border/60">
+                        <strong>Reviewer note:</strong> {structured.verifiedNote}
+                      </p>
+                    ) : null}
+                    {ocr.verifiedBy ? (
+                      <p className="text-[11px] text-muted-foreground">
+                        Verified by {ocr.verifiedBy.fullName}
+                        {ocr.verifiedAt ? ` on ${formatDateTime(ocr.verifiedAt)}` : ''}
+                      </p>
+                    ) : isAiSuggestion ? (
+                      <p className="text-[11px] font-medium text-violet-800 dark:text-violet-200">
+                        AI-structured reading — pending human clinician confirmation.
+                      </p>
                     ) : null}
                   </div>
                 ) : null}
