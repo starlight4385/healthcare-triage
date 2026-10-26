@@ -394,10 +394,21 @@ body {
 }
 
 /* --- Circular View Transition (Theme reveal ripple from button) ------- */
+::view-transition-group(root) {
+  animation: none;
+}
+
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;
   mix-blend-mode: normal;
+  backface-visibility: hidden;
+  transform: translateZ(0);
+  pointer-events: none;
+}
+
+::view-transition-image-pair(root) {
+  isolation: isolate;
 }
 
 ::view-transition-old(root) {
@@ -406,6 +417,8 @@ body {
 
 ::view-transition-new(root) {
   z-index: 9999;
+  will-change: clip-path;
+  clip-path: circle(0px at var(--reveal-x, 50%) var(--reveal-y, 50%));
 }
 
 /* --- TriageDesk Bento & Tactile Pill System --------------------------- */

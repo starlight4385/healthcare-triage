@@ -145,23 +145,23 @@ export default async function LandingPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background selection:bg-primary/20">
+    <div className="min-h-screen bg-background selection:bg-primary/20 overflow-x-hidden w-full">
       {/* ------------------------------------------------------------ Header -- */}
       <header className="sticky top-0 z-40 border-b border-border/80 bg-card/85 backdrop-blur-2xl">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-          <Link href="/" className="flex items-center gap-3" aria-label="Novum Triage Home">
-            <NovumIcon size={34} className="rounded-xl shadow-xs shrink-0" />
-            <div className="flex flex-col justify-center leading-none">
-              <span className="text-base font-bold tracking-tight text-foreground">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3.5 sm:px-6 lg:px-8">
+          <Link href="/" className="flex items-center gap-2.5 min-w-0" aria-label="Novum Triage Home">
+            <NovumIcon size={32} className="rounded-xl shadow-xs shrink-0" />
+            <div className="flex flex-col justify-center leading-none min-w-0">
+              <span className="text-sm sm:text-base font-bold tracking-tight text-foreground truncate">
                 Novum Triage
               </span>
-              <span className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <span className="mt-0.5 text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-muted-foreground hidden sm:inline truncate">
                 Clinical Decision Support
               </span>
             </div>
           </Link>
 
-          <nav className="flex items-center gap-2">
+          <nav className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <Link
               href="#safeguards"
               className="hidden rounded-full px-3.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground md:inline-block"
@@ -181,16 +181,16 @@ export default async function LandingPage() {
               Patient Intake
             </Link>
 
-            <ThemeToggle className="ml-1" />
+            <ThemeToggle />
 
-            <Button asChild size="sm" variant="outline" className="rounded-full px-4 text-xs font-medium">
+            <Button asChild size="sm" variant="outline" className="rounded-full px-3 sm:px-4 text-xs font-medium h-8">
               <Link href="/login">Sign in</Link>
             </Button>
             <Button
               asChild
               size="sm"
               variant="darkPill"
-              className="rounded-full px-4 text-xs font-semibold shadow-xs"
+              className="rounded-full px-3.5 text-xs font-semibold shadow-xs h-8 hidden sm:inline-flex"
             >
               <Link href="/signup">
                 Request access
@@ -202,14 +202,16 @@ export default async function LandingPage() {
       </header>
 
       {/* ------------------------------------------------ Clinical Notice Bar -- */}
-      <div className="border-b border-card-border/80 bg-secondary/50 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:px-8 text-xs text-muted-foreground">
-          <div className="flex items-center gap-2">
-            <span className="size-2 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.9)]" />
-            <span className="font-semibold text-foreground">Operational Protocol:</span>
-            <span>Deterministic Triage Safety Active · 10 Indian Regional Languages Supported</span>
+      <div className="border-b border-card-border/80 bg-secondary/50 backdrop-blur-md overflow-hidden">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3.5 py-2 sm:px-6 lg:px-8 text-xs text-muted-foreground">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <span className="size-2 shrink-0 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.9)]" />
+            <span className="font-semibold text-foreground shrink-0 text-[11px] sm:text-xs">Protocol:</span>
+            <span className="truncate text-[11px] sm:text-xs">
+              Deterministic Safety Active · 10 Indian Languages
+            </span>
           </div>
-          <span className="hidden md:inline font-mono text-[11px] text-muted-foreground/80">
+          <span className="hidden md:inline font-mono text-[11px] text-muted-foreground/80 shrink-0">
             Manchester Triage v4.2 Standards
           </span>
         </div>
@@ -217,34 +219,35 @@ export default async function LandingPage() {
 
       <main>
         {/* ------------------------------------------------------- Hero Section -- */}
-        <section className="relative overflow-hidden py-16 lg:py-24">
-          <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 text-center space-y-7">
-            <div className="inline-flex items-center gap-2 rounded-full border border-card-border/80 bg-card/80 px-4 py-1.5 text-xs font-semibold text-foreground shadow-2xs backdrop-blur-xl">
-              <span className="flex size-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)] animate-pulse" />
-              <span>Manchester Triage Protocol</span>
+        <section className="relative overflow-hidden py-12 sm:py-16 lg:py-24">
+          <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 text-center space-y-6 sm:space-y-7">
+            <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-card-border/80 bg-card/80 px-3.5 py-1.5 text-xs font-semibold text-foreground shadow-2xs backdrop-blur-xl">
+              <span className="flex size-2 shrink-0 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)] animate-pulse" />
+              <span className="truncate">Manchester Triage Protocol</span>
               <span className="text-muted-foreground">·</span>
-              <span className="text-muted-foreground font-normal">Real-Time Clinical Queue</span>
+              <span className="text-muted-foreground font-normal truncate hidden sm:inline">Real-Time Clinical Queue</span>
+              <span className="text-muted-foreground font-normal truncate sm:hidden">Queue</span>
             </div>
 
-            <h1 className="text-4xl font-extrabold tracking-tight text-foreground sm:text-5xl lg:text-6xl text-balance">
+            <h1 className="text-3xl font-extrabold tracking-tight text-foreground sm:text-5xl lg:text-6xl text-balance">
               Deterministic clinical triage for real-world healthcare.
             </h1>
 
-            <p className="mx-auto max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+            <p className="mx-auto max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-lg">
               Designed for district hospitals, primary health centres, and mobile medical camps.
               Multimodal patient intake in 10 Indian languages, a zero-hallucination deterministic
               safety layer, and strictly quarantined nurse-physician review workflows.
             </p>
 
             {/* Primary Action Buttons */}
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-              <Button asChild size="pill" variant="darkPill" className="px-7 py-3.5 text-sm font-semibold shadow-md">
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2 w-full max-w-md mx-auto">
+              <Button asChild size="pill" variant="darkPill" className="w-full sm:w-auto px-7 py-3.5 text-sm font-semibold shadow-md">
                 <Link href="/login">
                   Launch Clinical Workspace
                   <ArrowRight className="size-4 ml-2" />
                 </Link>
               </Button>
-              <Button asChild size="pill" variant="outline" className="rounded-full px-6 py-3.5 text-sm font-medium">
+              <Button asChild size="pill" variant="outline" className="w-full sm:w-auto rounded-full px-6 py-3.5 text-sm font-medium">
                 <Link href="/intake">
                   Try Patient Intake Demo
                   <ChevronRight className="size-4 ml-1 text-muted-foreground" />

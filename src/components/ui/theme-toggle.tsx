@@ -52,6 +52,8 @@ function setTheme(theme: Theme) {
   window.dispatchEvent(new Event(CHANGE_EVENT));
 }
 
+let isTransitioning = false;
+
 /**
  * Circular ripple theme change:
  * Uses the View Transitions API to radiate the new theme outward in an
@@ -61,7 +63,7 @@ export function setThemeWithRipple(newTheme: Theme, event?: React.MouseEvent<HTM
   if (typeof window === 'undefined') return;
 
   const currentTheme = getSnapshot();
-  if (currentTheme === newTheme) return;
+  if (currentTheme === newTheme || isTransitioning) return;
 
   const doc = document as unknown as {
     startViewTransition?: (callback: () => void | Promise<void>) => {
@@ -93,25 +95,50 @@ export function setThemeWithRipple(newTheme: Theme, event?: React.MouseEvent<HTM
     Math.max(y, window.innerHeight - y),
   );
 
-  const transition = doc.startViewTransition(() => {
-    setTheme(newTheme);
-  });
+  // Set CSS variables on documentElement immediately so ::view-transition-new(root)
+  // starts at circle(0px) on frame 0, preventing any flash or initial frame drop
+  document.documentElement.style.setProperty('--reveal-x', `${x.toFixed(1)}px`);
+  document.documentElement.style.setProperty('--reveal-y', `${y.toFixed(1)}px`);
+  document.documentElement.style.setProperty('--reveal-r', `${endRadius.toFixed(1)}px`);
 
-  transition.ready.then(() => {
-    document.documentElement.animate(
-      {
-        clipPath: [
-          `circle(0px at ${x.toFixed(1)}px ${y.toFixed(1)}px)`,
-          `circle(${endRadius.toFixed(1)}px at ${x.toFixed(1)}px ${y.toFixed(1)}px)`,
-        ],
-      },
-      {
-        duration: 550,
-        easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
-        pseudoElement: '::view-transition-new(root)',
-      },
-    );
-  });
+  isTransitioning = true;
+
+  try {
+    const transition = doc.startViewTransition(() => {
+      setTheme(newTheme);
+    });
+
+    transition.ready
+      .then(() => {
+        const isMobile = window.innerWidth < 640;
+        document.documentElement.animate(
+          {
+            clipPath: [
+              `circle(0px at ${x.toFixed(1)}px ${y.toFixed(1)}px)`,
+              `circle(${endRadius.toFixed(1)}px at ${x.toFixed(1)}px ${y.toFixed(1)}px)`,
+            ],
+          },
+          {
+            duration: isMobile ? 320 : 380,
+            easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+            pseudoElement: '::view-transition-new(root)',
+            fill: 'forwards',
+          },
+        );
+      })
+      .catch(() => {});
+
+    transition.finished
+      .finally(() => {
+        isTransitioning = false;
+        document.documentElement.style.removeProperty('--reveal-x');
+        document.documentElement.style.removeProperty('--reveal-y');
+        document.documentElement.style.removeProperty('--reveal-r');
+      });
+  } catch {
+    isTransitioning = false;
+    setTheme(newTheme);
+  }
 }
 
 export function ThemeToggle({ className }: { className?: string }) {
@@ -138,7 +165,7 @@ export function ThemeToggle({ className }: { className?: string }) {
       role="radiogroup"
       aria-label="Colour theme"
       className={cn(
-        'inline-flex items-center gap-1 rounded-full border border-card-border/80 bg-card/75 backdrop-blur-md p-1 shadow-xs transition-all duration-200',
+        'inline-flex items-center gap-0.5 rounded-full border border-card-border/80 bg-card/75 backdrop-blur-md p-1 shadow-xs transition-all duration-200 shrink-0',
         className,
       )}
     >
@@ -154,7 +181,7 @@ export function ThemeToggle({ className }: { className?: string }) {
             title={opt.label}
             onClick={(event) => setThemeWithRipple(opt.value, event)}
             className={cn(
-              'rounded-full p-2 transition-all duration-200 hover:scale-105 active:scale-95',
+              'rounded-full p-1.5 sm:p-2 transition-all duration-200 hover:scale-105 active:scale-95 touch-manipulation',
               active
                 ? 'bg-[#1d1e23] text-white shadow-xs dark:bg-white dark:text-[#1d1e23]'
                 : 'text-muted-foreground hover:bg-secondary hover:text-foreground',
