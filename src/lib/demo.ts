@@ -21,7 +21,7 @@
  */
 
 export function isDemoModeEnabled(): boolean {
-  return process.env.DEMO_MODE !== 'false';
+  return process.env.DEMO_MODE === 'true';
 }
 
 export interface DemoAccountSeed {

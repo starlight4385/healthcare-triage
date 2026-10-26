@@ -67,10 +67,11 @@ export interface FollowUpListItem {
 
 /** Palette matched to the semantic tones in constants.ts. */
 export const CATEGORY_COLORS: Record<string, string> = {
-  URGENT: '#ef4444',
-  REFERRAL: '#8b5cf6',
-  REVIEW: '#0ea5e9',
-  ROUTINE: '#10b981',
+  URGENT: '#ef4444',   // Immediate (Red)
+  ORANGE: '#f97316',   // Very Urgent (Orange)
+  REVIEW: '#0ea5e9',   // Urgent Review (Sky / Blue)
+  ROUTINE: '#10b981',  // Routine (Emerald / Green)
+  REFERRAL: '#8b5cf6', // Referral (Violet / Purple)
 };
 
 /**

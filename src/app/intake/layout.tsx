@@ -23,7 +23,7 @@ export const metadata = {
 
 export default function IntakeLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen flex-col bg-background [scroll-padding-top:5.5rem]">
+    <div className="flex min-h-screen flex-col bg-transparent [scroll-padding-top:5.5rem]">
       {/*
         Header-overlap fix: the glass header is sticky, so any anchored or
         focus-driven scroll must land BELOW it. `scroll-padding-top` on the

@@ -468,6 +468,8 @@ export const listCasesQuerySchema = z.object({
   search: z.string().trim().max(120).optional(),
   mine: z.enum(['true', 'false']).optional(),
   urgentOnly: z.enum(['true', 'false']).optional(),
+  opdOnly: z.enum(['true', 'false']).optional(),
+  excludeEmergency: z.enum(['true', 'false']).optional(),
   facilityId: z.string().trim().optional(),
   take: z.coerce.number().int().min(1).max(200).optional(),
   skip: z.coerce.number().int().min(0).optional(),

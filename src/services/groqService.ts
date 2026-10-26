@@ -5,7 +5,6 @@ import { AiUnavailableError } from './aiErrors';
 import { TRIAGE_COLOR_META, type TriageColorCode } from '@/lib/triageColor';
 import {
   assertNonDiagnostic,
-  scriptMatches,
   safeQuestion,
   structuredCaseSchema,
   PROMPT_VERSION,

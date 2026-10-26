@@ -112,7 +112,7 @@ export function Alert({
       <span
         aria-hidden
         className={cn(
-          'mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-lg [&_svg]:shrink-0',
+          'mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full [&_svg]:shrink-0 shadow-xs',
           style.tile,
         )}
       >
@@ -190,7 +190,7 @@ export function EmptyState({
       {icon ? (
         <span
           aria-hidden
-          className="flex size-12 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-xs [&_svg]:size-5"
+          className="flex size-12 items-center justify-center rounded-full border border-card-border/80 bg-card text-muted-foreground shadow-sm [&_svg]:size-5"
         >
           {icon}
         </span>

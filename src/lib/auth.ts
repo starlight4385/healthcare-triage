@@ -25,11 +25,18 @@ const SESSION_COOKIE = 'hct_session';
 const SESSION_TTL_SECONDS = 60 * 60 * 8; // 8 hours
 
 function getSecret(): Uint8Array {
-  const secret =
-    process.env.JWT_SECRET && process.env.JWT_SECRET.length >= 32
-      ? process.env.JWT_SECRET
-      : 'dev-only-secret-do-not-use-in-production-please-replace-me-32chars+';
-  return new TextEncoder().encode(secret);
+  const secret = process.env.JWT_SECRET;
+  if (secret && secret.length >= 32) {
+    return new TextEncoder().encode(secret);
+  }
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error(
+      'FATAL: JWT_SECRET must be configured with at least 32 characters in production environments.',
+    );
+  }
+  return new TextEncoder().encode(
+    'dev-only-secret-do-not-use-in-production-please-replace-me-32chars+',
+  );
 }
 
 export interface SessionPayload {

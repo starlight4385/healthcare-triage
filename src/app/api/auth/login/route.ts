@@ -6,6 +6,7 @@ import { recordAudit } from '@/lib/audit';
 import { loginSchema } from '@/lib/validation';
 import { AUDIT_ACTIONS, ROLE_HOME, type RoleKey } from '@/lib/constants';
 import { failure, ok, withApi, parseBody, getClientIp, getUserAgent } from '@/lib/api';
+import { enforceRateLimit } from '@/lib/rateLimit';
 
 /**
  * POST /api/auth/login
@@ -22,6 +23,12 @@ const TIMING_EQUALISER_HASH =
   '$2b$12$jxhOV1ufM513A34iWO1kM.F6GN5dDAFbt5iobzCWUiWtaTHYNSKde';
 
 export const POST = withApi(async (request: Request) => {
+  enforceRateLimit(
+    request,
+    { bucketName: 'auth-login', windowMs: 5 * 60 * 1000, maxRequests: 25 },
+    'Too many sign-in attempts from this network. Please wait a few minutes before trying again.',
+  );
+
   const body = await parseBody(request, loginSchema);
   const ipAddress = getClientIp(request);
   const userAgent = getUserAgent(request);

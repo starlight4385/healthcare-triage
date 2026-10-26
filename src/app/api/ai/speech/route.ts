@@ -1,6 +1,8 @@
 import 'server-only';
 import { NextRequest, NextResponse } from 'next/server';
 import { generateGeminiSpeech, isGeminiConfigured } from '@/services/geminiService';
+import { getClientIp } from '@/lib/api';
+import { checkRateLimit } from '@/lib/rateLimit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -12,6 +14,19 @@ export const dynamic = 'force-dynamic';
  * Suitable for instant browser playback via `new Audio('/api/ai/speech?text=...')`.
  */
 export async function GET(request: NextRequest) {
+  const clientIp = getClientIp(request) ?? 'anonymous';
+  const limit = checkRateLimit(clientIp, {
+    bucketName: 'ai-speech',
+    windowMs: 60 * 1000,
+    maxRequests: 40,
+  });
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { ok: false, error: 'Too many speech requests. Please wait a moment.' },
+      { status: 429 },
+    );
+  }
+
   if (!isGeminiConfigured()) {
     return NextResponse.json(
       { ok: false, error: 'Gemini AI Voice is not configured.' },

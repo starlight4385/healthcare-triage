@@ -115,7 +115,7 @@ export function UrgencyPanel({
         <span
           aria-hidden
           className={cn(
-            'mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl',
+            'mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full',
             alarmed
               ? 'bg-white/15 ring-1 ring-inset ring-white/25'
               : 'bg-card text-muted-foreground ring-1 ring-inset ring-border',

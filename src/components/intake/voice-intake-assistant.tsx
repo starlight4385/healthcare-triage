@@ -2,13 +2,10 @@
 
 import * as React from 'react';
 import {
-  AlertCircle,
   CheckCircle2,
   CircleDashed,
-  CornerDownLeft,
   Loader2,
   Mic,
-  MicOff,
   Pause,
   Play,
   RotateCcw,

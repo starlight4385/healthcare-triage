@@ -18,8 +18,8 @@ export const metadata = {
 
 export default function PortalLayout() {
   return (
-    <div className="flex min-h-screen flex-col bg-background">
-      <header className="glass sticky top-0 z-30 border-b border-border">
+    <div className="flex min-h-screen flex-col bg-transparent">
+      <header className="glass sticky top-0 z-30 border-b border-border/80 backdrop-blur-xl">
         <div className="mx-auto flex min-h-16 max-w-2xl items-center justify-between gap-2 px-4 py-2.5">
           <Link href="/" className="flex min-w-0 items-center gap-2.5">
             <NovumIcon size={38} className="rounded-xl shadow-sm shrink-0" />
@@ -45,7 +45,7 @@ export default function PortalLayout() {
       <main className="relative flex-1">
         <div aria-hidden className="mesh pointer-events-none absolute inset-0 opacity-60" />
         <div className="relative mx-auto w-full max-w-2xl px-4 py-10 sm:py-14">
-          <div className="animate-fade-up space-y-5 rounded-2xl border border-card-border bg-card p-6 shadow-md sm:p-8">
+          <div className="animate-fade-up space-y-5 rounded-3xl border border-card-border/80 bg-card/85 backdrop-blur-xl p-6 shadow-xl sm:p-8">
             <span
               aria-hidden
               className="flex size-12 items-center justify-center rounded-2xl bg-primary-subtle text-primary"

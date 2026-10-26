@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils';
  * states remain unmistakable, which matters on a clinical screen.
  */
 const buttonVariants = cva(
-  "relative inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-all duration-150 disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--background)] [&_svg]:pointer-events-none [&_svg]:shrink-0 active:translate-y-px",
+  "relative inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-medium transition-all duration-200 [transition-timing-function:cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--background)] [&_svg]:pointer-events-none [&_svg]:shrink-0",
   {
     variants: {
       variant: {
@@ -24,19 +24,24 @@ const buttonVariants = cva(
         destructive:
           'bg-destructive text-destructive-foreground shadow-sm hover:shadow-md hover:brightness-[1.06]',
         outline:
-          'border border-border bg-card text-foreground shadow-xs hover:bg-secondary hover:border-[var(--ring)]/40',
+          'border border-border bg-card/80 backdrop-blur-sm text-foreground shadow-xs hover:bg-secondary hover:border-[var(--ring)]/40',
         secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/70',
         ghost: 'text-foreground hover:bg-secondary',
         link: 'text-primary underline-offset-4 hover:underline active:translate-y-0',
         success:
           'bg-[var(--success)] text-white shadow-sm hover:shadow-md hover:brightness-[1.06]',
+        darkPill:
+          'bg-[#1d1e23] text-white hover:bg-[#2b2d35] rounded-full shadow-md hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0 active:scale-[0.98] font-semibold',
+        pill:
+          'bg-pill border border-pill-border text-pill-text hover:bg-secondary/80 rounded-full font-medium',
       },
       size: {
         sm: 'h-8 gap-1.5 px-3 text-xs [&_svg]:size-3.5',
-        default: 'h-9.5 px-4 [&_svg]:size-4',
+        default: 'h-10 px-4 [&_svg]:size-4',
         lg: 'h-11 px-6 text-[0.9375rem] [&_svg]:size-4.5',
+        pill: 'h-10 px-5 text-sm rounded-full font-semibold [&_svg]:size-4',
         /** Deliberately large — used on the low-literacy patient screens. */
-        xl: 'h-14 rounded-xl px-8 text-lg [&_svg]:size-6',
+        xl: 'h-14 rounded-2xl px-8 text-lg [&_svg]:size-6',
         icon: 'size-9 [&_svg]:size-4',
         'icon-sm': 'size-8 [&_svg]:size-3.5',
       },

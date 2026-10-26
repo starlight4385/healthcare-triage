@@ -18,9 +18,9 @@ import {
  * (Manchester Triage System / Emergency Severity Index) using Google Gemini.
  *
  * Triage Acuity Colors:
- *   🔴 RED:    Immediate (Resuscitation / Life-threatening emergency)
- *   🟠 ORANGE: Very Urgent (High-risk condition, severe distress, rapid deterioration)
- *   🟡 YELLOW: Urgent (Serious condition requiring prompt clinician review, stable vitals)
+ *   🔴 RED:    Immediate (Resuscitation / Life-threatening emergency / under 0 min)
+ *   🟠 ORANGE: Very Urgent (High-risk condition, severe distress, rapid deterioration / under 5 min)
+ *   🟡 YELLOW: Urgent (Serious condition requiring prompt clinician review, stable vitals / under 15 min)
  *   🟢 GREEN:  Routine (Standard priority, mild or chronic symptoms)
  *   🔵 BLUE:   Referral (Non-emergent, elective, or specialist transfer)
  *
@@ -191,6 +191,10 @@ export async function runGeminiDocumentOcr(
 ): Promise<GeminiOcrResult | null> {
   if (!isGeminiConfigured()) {
     return null;
+  }
+
+  if (options.signal?.aborted) {
+    throw new Error('Gemini OCR aborted');
   }
 
   const ai = new GoogleGenAI({ apiKey: CONFIG.apiKey });
@@ -703,10 +707,10 @@ Patient's latest response:
 
 RULES:
 1. Extract any newly answered information from the patient's reply that corresponds to the missing fields:
-   - "chief_complaint": Primary symptom/issue (e.g. "Severe stomach pain and nausea")
-   - "symptom_onset": When it began (e.g. "Yesterday evening", "3 days ago")
+   - "chief_complaint": Primary symptom/issue (e.g. "Severe stomach pain and nausea etc.")
+   - "symptom_onset": When it began (e.g. "Yesterday evening", "2 days ago", "From 2 hours ago")
    - "symptom_duration": How long it has lasted or frequency (e.g. "Continuous for 24 hours", "Intermittent")
-   - "severity": Pain or distress intensity (e.g. "7 out of 10", "Mild", "Severe, cannot sleep")
+   - "severity": Pain or distress intensity (e.g. "6 out of 10", "Mild", "Severe, cannot sleep")
    - "prior_conditions": Existing medical history like diabetes, BP, asthma (or "None")
    - "current_medications": Current pills/medicines taken (or "None")
    - "allergies": Known drug or food allergies (or "None known")

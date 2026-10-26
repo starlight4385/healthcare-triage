@@ -16,9 +16,9 @@ export const Card = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      'rounded-xl border border-card-border bg-card text-card-foreground shadow-sm',
+      'rounded-2xl border border-card-border/70 bg-card/85 backdrop-blur-md text-card-foreground shadow-sm transition-all duration-200',
       interactive &&
-        'cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--ring)]/30 hover:shadow-lg',
+        'cursor-pointer hover:-translate-y-1 hover:border-[var(--ring)]/40 hover:shadow-xl active:translate-y-0 active:scale-[0.995]',
       className,
     )}
     {...props}
@@ -123,12 +123,21 @@ export function Panel({
   const t = PANEL_TONES[tone];
 
   return (
-    <section className={cn('overflow-hidden rounded-xl border shadow-sm', t.wrap, className)}>
+    <section className={cn('overflow-hidden rounded-2xl border shadow-sm backdrop-blur-md', t.wrap, className)}>
       <header
         className={cn('flex items-start justify-between gap-3 border-b px-5 py-3.5', t.header)}
       >
-        <div className="flex min-w-0 items-center gap-2.5">
-          {icon ? <span className={cn('[&_svg]:size-4', t.icon)}>{icon}</span> : null}
+        <div className="flex min-w-0 items-center gap-3">
+          {icon ? (
+            <span
+              className={cn(
+                'flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary/80 ring-1 ring-border/60 [&_svg]:size-4 shadow-xs',
+                t.icon,
+              )}
+            >
+              {icon}
+            </span>
+          ) : null}
           <div className="min-w-0">
             <h2 className="truncate text-[0.9375rem] font-semibold tracking-[-0.01em]">{title}</h2>
             {hint ? <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p> : null}

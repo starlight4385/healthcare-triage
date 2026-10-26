@@ -4,7 +4,6 @@ import { Prisma } from '@prisma/client';
 
 import { prisma } from '@/lib/prisma';
 import { requireCapability, requireUser } from '@/lib/auth';
-import { applyTransition } from '@/lib/caseFlow';
 import { recordAudit } from '@/lib/audit';
 import { listCases, type CaseScope } from '@/server/queries';
 import { createCaseSchema, listCasesQuerySchema } from '@/lib/validation';
@@ -112,6 +111,7 @@ export const GET = withApi(async (request: Request) => {
     statuses: query.status ? query.status.split(',').map((s) => s.trim()).filter(Boolean) : undefined,
     categories: query.category ? query.category.split(',').map((c) => c.trim()).filter(Boolean) : undefined,
     urgentOnly: query.urgentOnly === 'true',
+    opdOnly: query.opdOnly === 'true' || query.excludeEmergency === 'true',
     search: query.search,
     take: query.take,
     skip: query.skip,

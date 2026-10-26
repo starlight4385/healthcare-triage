@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
-import { AlertCircle, AlertTriangle, Clock, Flame, ShieldAlert, Stethoscope } from 'lucide-react';
+import { Clock, Flame, ShieldAlert, Stethoscope } from 'lucide-react';
 
 import { getCurrentUser } from '@/lib/auth';
 import { listCases, type CaseScope } from '@/server/queries';

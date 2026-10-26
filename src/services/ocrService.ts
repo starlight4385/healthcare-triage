@@ -1,5 +1,5 @@
 import { MistralUnavailableError, isMistralConfigured, mistralInternals } from './mistralService';
-import { isGroqConfigured, runGroqVisionOcr, GroqUnavailableError } from './groqService';
+import { isGroqConfigured, runGroqVisionOcr } from './groqService';
 import { isGeminiConfigured, runGeminiDocumentOcr } from './geminiService';
 
 /**

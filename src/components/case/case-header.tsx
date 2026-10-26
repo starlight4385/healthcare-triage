@@ -20,16 +20,14 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { CategoryBadge, StatusBadge } from '@/components/ui/domain-badges';
 import {
-  ROLE_LABELS,
   TONE_CLASSES,
   WORKFLOW_SEQUENCE,
   WORKFLOW_STATE_LABELS,
   languageLabel,
-  type RoleKey,
   type WorkflowState,
 } from '@/lib/constants';
 import { sequenceIndex } from '@/lib/workflow';
-import { cn, formatDateTime, formatDuration, initials } from '@/lib/utils';
+import { cn, formatDuration, initials } from '@/lib/utils';
 import { resolveCaseTriageColor, type TriageColorInfo } from '@/lib/triageColor';
 import type { CaseDetail } from '@/server/queries';
 
@@ -130,7 +128,7 @@ export function CaseHeader({ caseRecord }: { caseRecord: CaseDetail }) {
   };
 
   return (
-    <header className="sticky top-0 z-20 -mx-4 mb-5 border-b border-border/80 bg-background/90 px-4 py-3.5 backdrop-blur-md shadow-xs transition-all duration-200 lg:-mx-6 lg:px-6">
+    <header className="sticky top-0 z-20 mb-6 rounded-2xl border border-card-border/80 bg-card/85 p-4 backdrop-blur-xl shadow-sm transition-all duration-200">
       {/* Top Header Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">

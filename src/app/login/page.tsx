@@ -3,7 +3,6 @@ import { redirect } from 'next/navigation';
 import {
   ArrowLeft,
   ClipboardList,
-  HeartPulse,
   Languages,
   Lock,
   ScrollText,
@@ -19,7 +18,6 @@ import {
   LANGUAGE_CODES,
   ROLE_HOME,
   STAFF_ROLES,
-  TRIAGE_DISCLAIMER,
   type RoleKey,
 } from '@/lib/constants';
 import { TRIAGE_RULES } from '@/lib/triageRules';
@@ -118,7 +116,7 @@ export default async function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen bg-background">
+    <div className="flex min-h-screen bg-transparent">
       {/* ------------------------------------------------------- form column -- */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Keep the mandatory wording verbatim and legible. */}

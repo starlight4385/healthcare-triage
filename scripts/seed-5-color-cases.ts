@@ -110,7 +110,7 @@ async function main() {
       model: 'gemini-3.8-flash',
     };
 
-    let existingCase = await prisma.case.findUnique({
+    const existingCase = await prisma.case.findUnique({
       where: { caseCode: item.code },
       include: { patient: true },
     });

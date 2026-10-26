@@ -21,11 +21,9 @@ import { CategoryBadge, CategoryLegend, StatusBadge } from '@/components/ui/doma
 import { SectionHeading } from '@/components/ui/stat-card';
 import {
   CASE_STATUS_META,
-  ROLE_LABELS,
   TRIAGE_CATEGORY_META,
   languageLabel,
   type CaseStatus,
-  type RoleKey,
   type TriageCategory,
 } from '@/lib/constants';
 import { cn, formatDateTime, relativeTime } from '@/lib/utils';
@@ -84,6 +82,10 @@ interface CaseQueueProps {
   lockUrgent?: boolean;
   lockMine?: boolean;
   initialFilters?: CaseQueueFilters;
+  /** Whether this view is strictly the OPD queue (excludes Red & Orange). */
+  opdOnly?: boolean;
+  /** Number of active emergency cases currently in Emergency Department. */
+  emergencyCount?: number;
 }
 
 const STATUS_ORDER: CaseStatus[] = [
@@ -160,6 +162,8 @@ export function CaseQueue({
   lockUrgent = false,
   lockMine = false,
   initialFilters,
+  opdOnly = false,
+  emergencyCount,
 }: CaseQueueProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -176,6 +180,10 @@ export function CaseQueue({
   const search = readParam('q', initialFilters?.q);
   const urgent = lockUrgent ? true : readParam('urgent', initialFilters?.urgent ? 'true' : '') === 'true';
   const mine = lockMine ? true : readParam('mine', initialFilters?.mine ? 'true' : '') === 'true';
+
+  const categoryOptions: TriageCategory[] = opdOnly
+    ? ['REVIEW', 'ROUTINE', 'REFERRAL']
+    : CATEGORY_ORDER;
 
   const apply = React.useCallback(
     (updates: Record<string, string | null>) => {
@@ -224,7 +232,7 @@ export function CaseQueue({
         description={description}
         action={
           canCreate ? (
-            <Button asChild>
+            <Button asChild variant="darkPill" size="pill">
               <Link href="/cases/new">
                 <PlusCircle aria-hidden />
                 Create a case
@@ -235,7 +243,30 @@ export function CaseQueue({
       />
 
       {/* ------------------------------------------------------------ filters -- */}
-      <div className="no-print space-y-3.5 rounded-xl border border-card-border bg-card p-3.5 shadow-sm">
+      <div className="no-print space-y-3.5 rounded-2xl border border-card-border/80 bg-card/85 backdrop-blur-md p-4 shadow-sm">
+        {opdOnly ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-500/25 bg-red-500/5 px-3.5 py-2.5 text-xs shadow-2xs">
+            <div className="flex items-center gap-2 text-foreground">
+              <span className="flex size-2 rounded-full bg-red-500 animate-pulse" />
+              <span>
+                <strong className="text-red-600 dark:text-red-400 font-semibold">Emergency Partition Active:</strong>{' '}
+                🔴 Immediate and 🟠 Very Urgent cases bypass OPD directly to the Emergency Department.
+              </span>
+            </div>
+            <Link
+              href="/emergency"
+              className="inline-flex items-center gap-1.5 rounded-full bg-red-600 px-3 py-1 text-[11px] font-semibold text-white shadow-2xs hover:bg-red-700 transition-colors"
+            >
+              <span>View Emergency Dept</span>
+              {emergencyCount !== undefined && emergencyCount > 0 ? (
+                <span className="rounded-full bg-white/20 px-1.5 py-0.2 text-[10px] font-bold tabular-nums">
+                  {emergencyCount}
+                </span>
+              ) : null}
+            </Link>
+          </div>
+        ) : null}
+
         <div className="flex flex-wrap items-end gap-3">
           <QueueSearchForm key={search} initialQuery={search} onApply={(query) => apply({ q: query })} />
 
@@ -266,8 +297,8 @@ export function CaseQueue({
               value={category}
               onChange={(event) => apply({ category: event.target.value || null })}
             >
-              <option value="">All categories</option>
-              {CATEGORY_ORDER.map((key) => (
+              <option value="">{opdOnly ? 'All OPD categories' : 'All categories'}</option>
+              {categoryOptions.map((key) => (
                 <option key={key} value={key}>
                   {TRIAGE_CATEGORY_META[key].label}
                 </option>
@@ -276,14 +307,16 @@ export function CaseQueue({
           </div>
 
           <div className="flex items-center gap-4 pb-2">
-            <label className="flex cursor-pointer items-center gap-2 text-sm">
-              <Checkbox
-                checked={urgent}
-                disabled={lockUrgent}
-                onChange={(event) => apply({ urgent: event.target.checked ? 'true' : null })}
-              />
-              Urgent only
-            </label>
+            {!opdOnly ? (
+              <label className="flex cursor-pointer items-center gap-2 text-sm">
+                <Checkbox
+                  checked={urgent}
+                  disabled={lockUrgent}
+                  onChange={(event) => apply({ urgent: event.target.checked ? 'true' : null })}
+                />
+                Urgent only
+              </label>
+            ) : null}
             {allowMine ? (
               <label className="flex cursor-pointer items-center gap-2 text-sm">
                 <Checkbox

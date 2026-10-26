@@ -27,21 +27,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { AiAssistBanner, Alert, AiUnavailableNotice, EmptyState } from '@/components/ui/feedback';
+import { Alert, AiUnavailableNotice, EmptyState } from '@/components/ui/feedback';
 import { Field, Input, Label, Select, Textarea } from '@/components/ui/input';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableFrame,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import { ReportKindBadge } from '@/components/ui/domain-badges';
 import { useCaseAction, fieldErrorLine, type CaseViewer } from '@/components/case/use-case-action';
 import {
-  AI_REVIEW_BANNER,
   OCR_STATUS,
   REPORT_KINDS,
   ROLE_LABELS,
@@ -110,80 +100,6 @@ interface StructuredReportView {
   observations?: string[];
   summary?: string;
   uncertainFields?: string[];
-}
-
-function StructuredReportBody({ structure }: { structure: StructuredReportView }) {
-  return (
-    <div className="space-y-3">
-      <p className="text-xs text-muted-foreground">
-        {structure.reportType ?? 'Report'}
-        {structure.facilityName ? ` · ${structure.facilityName}` : ''}
-        {structure.collectedDate ? ` · collected ${structure.collectedDate}` : ''}
-      </p>
-
-      {structure.measurements && structure.measurements.length > 0 ? (
-        <TableFrame>
-          <Table className="text-xs">
-            <TableHeader>
-              <TableRow className="hover:bg-transparent">
-                <TableHead className="h-8">Measurement</TableHead>
-                <TableHead className="h-8" numeric>
-                  Value
-                </TableHead>
-                <TableHead className="h-8">Unit</TableHead>
-                <TableHead className="h-8">Reference</TableHead>
-                <TableHead className="h-8">Flag</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {structure.measurements.map((measurement, index) => (
-                <TableRow key={`${measurement.name}-${index}`}>
-                  <TableCell className="py-1.5 font-medium">{measurement.name ?? '—'}</TableCell>
-                  <TableCell className="py-1.5 font-medium" numeric>
-                    {measurement.value ?? '—'}
-                  </TableCell>
-                  <TableCell className="py-1.5">{measurement.unit ?? '—'}</TableCell>
-                  <TableCell className="py-1.5 text-muted-foreground">
-                    {measurement.referenceRange ?? '—'}
-                  </TableCell>
-                  <TableCell className="py-1.5">
-                    <Badge
-                      tone={
-                        measurement.flag === 'HIGH' || measurement.flag === 'LOW'
-                          ? 'warning'
-                          : measurement.flag === 'NORMAL'
-                            ? 'routine'
-                            : 'neutral'
-                      }
-                    >
-                      {(measurement.flag ?? 'unknown').toLowerCase()}
-                    </Badge>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableFrame>
-      ) : null}
-
-      {structure.observations && structure.observations.length > 0 ? (
-        <ul className="list-disc space-y-0.5 pl-4 text-xs">
-          {structure.observations.map((observation, index) => (
-            <li key={index}>{observation}</li>
-          ))}
-        </ul>
-      ) : null}
-
-      {structure.summary ? <p className="text-xs leading-relaxed">{structure.summary}</p> : null}
-
-      {structure.uncertainFields && structure.uncertainFields.length > 0 ? (
-        <p className="rounded-lg border border-[var(--warning)]/40 bg-[var(--warning-subtle)] p-2 text-[11px] text-foreground">
-          <strong className="font-semibold">Check manually:</strong>{' '}
-          {structure.uncertainFields.join('; ')}
-        </p>
-      ) : null}
-    </div>
-  );
 }
 
 export function ReportsPanel({

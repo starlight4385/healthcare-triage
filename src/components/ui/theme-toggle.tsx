@@ -52,6 +52,68 @@ function setTheme(theme: Theme) {
   window.dispatchEvent(new Event(CHANGE_EVENT));
 }
 
+/**
+ * Circular ripple theme change:
+ * Uses the View Transitions API to radiate the new theme outward in an
+ * expanding circle centered on the exact button coordinate clicked.
+ */
+export function setThemeWithRipple(newTheme: Theme, event?: React.MouseEvent<HTMLElement>) {
+  if (typeof window === 'undefined') return;
+
+  const currentTheme = getSnapshot();
+  if (currentTheme === newTheme) return;
+
+  const doc = document as unknown as {
+    startViewTransition?: (callback: () => void | Promise<void>) => {
+      ready: Promise<void>;
+      finished: Promise<void>;
+    };
+  };
+
+  const isReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  if (!doc.startViewTransition || isReduced) {
+    setTheme(newTheme);
+    return;
+  }
+
+  // Calculate coordinates of the click or fall back to center of screen
+  let x = window.innerWidth / 2;
+  let y = window.innerHeight / 2;
+
+  if (event && event.currentTarget) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    x = rect.left + rect.width / 2;
+    y = rect.top + rect.height / 2;
+  }
+
+  // Distance to the farthest viewport corner from (x, y)
+  const endRadius = Math.hypot(
+    Math.max(x, window.innerWidth - x),
+    Math.max(y, window.innerHeight - y),
+  );
+
+  const transition = doc.startViewTransition(() => {
+    setTheme(newTheme);
+  });
+
+  transition.ready.then(() => {
+    document.documentElement.animate(
+      {
+        clipPath: [
+          `circle(0px at ${x.toFixed(1)}px ${y.toFixed(1)}px)`,
+          `circle(${endRadius.toFixed(1)}px at ${x.toFixed(1)}px ${y.toFixed(1)}px)`,
+        ],
+      },
+      {
+        duration: 550,
+        easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+        pseudoElement: '::view-transition-new(root)',
+      },
+    );
+  });
+}
+
 export function ThemeToggle({ className }: { className?: string }) {
   const theme = React.useSyncExternalStore(subscribe, getSnapshot, () => 'system');
 
@@ -76,7 +138,7 @@ export function ThemeToggle({ className }: { className?: string }) {
       role="radiogroup"
       aria-label="Colour theme"
       className={cn(
-        'inline-flex items-center gap-0.5 rounded-lg border border-border bg-card p-0.5 shadow-xs',
+        'inline-flex items-center gap-1 rounded-full border border-card-border/80 bg-card/75 backdrop-blur-md p-1 shadow-xs transition-all duration-200',
         className,
       )}
     >
@@ -90,11 +152,11 @@ export function ThemeToggle({ className }: { className?: string }) {
             aria-checked={active}
             aria-label={opt.label}
             title={opt.label}
-            onClick={() => setTheme(opt.value)}
+            onClick={(event) => setThemeWithRipple(opt.value, event)}
             className={cn(
-              'rounded-md p-1.5 transition-colors',
+              'rounded-full p-2 transition-all duration-200 hover:scale-105 active:scale-95',
               active
-                ? 'bg-primary-subtle text-primary'
+                ? 'bg-[#1d1e23] text-white shadow-xs dark:bg-white dark:text-[#1d1e23]'
                 : 'text-muted-foreground hover:bg-secondary hover:text-foreground',
             )}
           >

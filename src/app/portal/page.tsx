@@ -36,16 +36,16 @@ export default async function PortalHomePage() {
   const mine = [...cases].reverse();
 
   return (
-    <div className="space-y-5">
-      <div className="space-y-1.5">
-        <h1 className="display-2 text-balance">Hello, {user.fullName.split(' ')[0]}</h1>
+    <div className="space-y-6">
+      <div className="space-y-2">
+        <h1 className="hero-greeting text-balance">Hello, {user.fullName.split(' ')[0]}</h1>
         <p className="text-[0.9375rem] leading-relaxed text-muted-foreground">
           This page shows the cases you have sent to your health centre, and what is happening with
           each one.
         </p>
       </div>
 
-      <Button asChild size="xl" className="w-full">
+      <Button asChild variant="darkPill" size="xl" className="w-full rounded-full font-semibold shadow-md">
         <Link href="/intake">
           <Plus className="size-6" aria-hidden />
           Start a new case

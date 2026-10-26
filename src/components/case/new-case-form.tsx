@@ -10,7 +10,6 @@ import {
   Loader2,
   Mic,
   Paperclip,
-  Sparkles,
   Square,
   Trash2,
 } from 'lucide-react';
@@ -941,15 +940,15 @@ export function NewCaseForm({
         </>
       )}
 
-      <div className="no-print glass sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 p-3.5 shadow-lg">
+      <div className="no-print glass sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/80 p-4 shadow-xl backdrop-blur-xl">
         <p className="max-w-xl text-[11px] leading-relaxed text-muted-foreground">
           {TRIAGE_DISCLAIMER}
         </p>
         <div className="flex items-center gap-2">
-          <Button type="button" variant="outline" onClick={() => router.back()} disabled={busy}>
+          <Button type="button" variant="outline" className="rounded-full px-5" onClick={() => router.back()} disabled={busy}>
             Cancel
           </Button>
-          <Button type="submit" loading={busy} disabled={busy}>
+          <Button type="submit" variant="darkPill" size="pill" loading={busy} disabled={busy}>
             {isPending('create')
               ? 'Creating case…'
               : isPending('transcribe')

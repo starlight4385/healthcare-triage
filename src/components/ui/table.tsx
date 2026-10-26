@@ -23,7 +23,7 @@ export function TableFrame({
   return (
     <div
       className={cn(
-        'overflow-hidden rounded-xl border border-card-border bg-card shadow-sm',
+        'overflow-hidden rounded-2xl border border-card-border/80 bg-card/85 backdrop-blur-md shadow-sm',
         className,
       )}
       {...props}

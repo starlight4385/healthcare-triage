@@ -31,6 +31,8 @@ export interface CaseListFilters {
   search?: string;
   urgentOnly?: boolean;
   emergencyOnly?: boolean;
+  opdOnly?: boolean;
+  excludeEmergency?: boolean;
   awaitingInfo?: boolean;
   take?: number;
   skip?: number;
@@ -54,9 +56,25 @@ function caseWhere(filters: CaseListFilters) {
   // scope 'all' adds no facility restriction (oversight/admin roles only).
 
   if (filters.statuses?.length) where.status = { in: filters.statuses };
-  if (filters.categories?.length) where.triageCategory = { in: filters.categories };
+
+  // Emergency vs OPD Triage separation:
   if (filters.urgentOnly || filters.emergencyOnly) {
     where.triageCategory = { in: [TRIAGE_CATEGORY.URGENT, TRIAGE_CATEGORY.ORANGE] };
+  } else if (filters.opdOnly || filters.excludeEmergency) {
+    if (filters.categories?.length) {
+      const allowed = filters.categories.filter(
+        (c) => c !== TRIAGE_CATEGORY.URGENT && c !== TRIAGE_CATEGORY.ORANGE,
+      );
+      where.triageCategory = {
+        in: allowed.length ? allowed : [TRIAGE_CATEGORY.REVIEW, TRIAGE_CATEGORY.ROUTINE, TRIAGE_CATEGORY.REFERRAL],
+      };
+    } else {
+      where.triageCategory = {
+        in: [TRIAGE_CATEGORY.REVIEW, TRIAGE_CATEGORY.ROUTINE, TRIAGE_CATEGORY.REFERRAL],
+      };
+    }
+  } else if (filters.categories?.length) {
+    where.triageCategory = { in: filters.categories };
   }
   if (filters.awaitingInfo) where.status = CASE_STATUS.AWAITING_INFORMATION;
 
@@ -314,7 +332,11 @@ export async function getHealthWorkerUrgentCases(facilityId: string) {
 
 export async function getHealthWorkerReadyForReview(facilityId: string) {
   return prisma.case.findMany({
-    where: { facilityId, status: CASE_STATUS.READY_FOR_REVIEW },
+    where: {
+      facilityId,
+      status: CASE_STATUS.READY_FOR_REVIEW,
+      triageCategory: { notIn: [TRIAGE_CATEGORY.URGENT, TRIAGE_CATEGORY.ORANGE] },
+    },
     orderBy: { lastActivityAt: 'desc' },
     take: 8,
     select: CASE_LIST_SELECT,
@@ -476,6 +498,7 @@ export async function getDoctorAwaitingReviewCases(facilityId: string) {
     where: {
       facilityId,
       status: { in: [CASE_STATUS.UNDER_DOCTOR_REVIEW, CASE_STATUS.READY_FOR_REVIEW] },
+      triageCategory: { notIn: [TRIAGE_CATEGORY.URGENT, TRIAGE_CATEGORY.ORANGE] },
     },
     orderBy: { lastActivityAt: 'desc' },
     take: 10,

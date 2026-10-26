@@ -138,6 +138,7 @@ export function pickVoice(langCode: string): SpeechSynthesisVoice | null {
 
 /** True when the application can speak this language out loud via Gemini AI Voice or browser synthesis. */
 export function hasVoiceFor(langCode: string): boolean {
+  void langCode;
   return true;
 }
 

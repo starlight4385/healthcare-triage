@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 /**
@@ -11,11 +12,11 @@ import { cn } from '@/lib/utils';
  */
 
 const fieldBase =
-  'w-full rounded-lg border border-input bg-card px-3.5 text-sm text-foreground shadow-xs transition-all duration-150 placeholder:text-muted-foreground/80 hover:border-[var(--ring)]/40 focus:border-[var(--ring)] focus:outline-none focus:ring-4 focus:ring-[var(--ring)]/12 disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:border-destructive aria-[invalid=true]:focus:ring-destructive/12';
+  'w-full rounded-2xl border border-input bg-card/90 backdrop-blur-sm px-4 text-sm text-foreground shadow-xs transition-all duration-150 placeholder:text-muted-foreground/80 hover:border-[var(--ring)]/40 focus:border-[var(--ring)] focus:outline-none focus:ring-4 focus:ring-[var(--ring)]/12 disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:border-destructive aria-[invalid=true]:focus:ring-destructive/12';
 
 export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(
   ({ className, ...props }, ref) => (
-    <input ref={ref} className={cn(fieldBase, 'h-10', className)} {...props} />
+    <input ref={ref} className={cn(fieldBase, 'h-[50px]', className)} {...props} />
   ),
 );
 Input.displayName = 'Input';
@@ -26,7 +27,7 @@ export const Textarea = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <textarea
     ref={ref}
-    className={cn(fieldBase, 'min-h-24 resize-y py-2.5 leading-relaxed', className)}
+    className={cn(fieldBase, 'min-h-24 resize-y py-3.5 leading-relaxed', className)}
     {...props}
   />
 ));
@@ -44,25 +45,15 @@ export const Select = React.forwardRef<
   <div className="relative">
     <select
       ref={ref}
-      className={cn(fieldBase, 'h-10 cursor-pointer appearance-none pr-9', className)}
+      className={cn(fieldBase, 'h-[50px] cursor-pointer appearance-none pr-9', className)}
       {...props}
     >
       {children}
     </select>
-    <svg
+    <ChevronDown
       aria-hidden
-      viewBox="0 0 12 8"
-      className="pointer-events-none absolute right-3 top-1/2 size-3 -translate-y-1/2 text-muted-foreground"
-    >
-      <path
-        d="M1 1.5 6 6.5l5-5"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
+      className="pointer-events-none absolute right-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground transition-transform"
+    />
   </div>
 ));
 Select.displayName = 'Select';

@@ -3,6 +3,7 @@ import { randomUUID } from 'crypto';
 import { z } from 'zod';
 
 import { ok, withApi } from '@/lib/api';
+import { enforceRateLimit } from '@/lib/rateLimit';
 import {
   generateFollowUpQuestions,
   isMistralConfigured,
@@ -31,6 +32,12 @@ const generateQuestionsSchema = z.object({
 });
 
 export const POST = withApi(async (request: Request) => {
+  enforceRateLimit(
+    request,
+    { bucketName: 'ai-generate-questions', windowMs: 60 * 1000, maxRequests: 30 },
+    'Too many question generation requests. Please wait a moment.',
+  );
+
   const raw = await request.json().catch(() => ({}));
   const body = generateQuestionsSchema.parse(raw);
 

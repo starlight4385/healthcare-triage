@@ -12,15 +12,12 @@ import {
   CheckCircle2,
   Copy,
   FileText,
-  Filter,
   Search,
   Sparkles,
   Table as TableIcon,
   X,
 } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 

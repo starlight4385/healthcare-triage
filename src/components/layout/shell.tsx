@@ -2,9 +2,8 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
-  HeartPulse,
   LogOut,
   Menu,
   Mic,
@@ -12,7 +11,6 @@ import {
   PanelLeftOpen,
   RefreshCw,
   ShieldAlert,
-  Sparkles,
   UserRound,
   X,
 } from 'lucide-react';
@@ -89,8 +87,165 @@ function setSidebarCollapsed(collapsed: boolean) {
   window.dispatchEvent(new Event(SIDEBAR_COLLAPSED_EVENT));
 }
 
-/** Collapse width: just enough for a 16px icon and a corner count pill. */
-const COLLAPSED_WIDTH_CLASS = 'lg:w-[4.25rem]';
+/** Collapse width: 84px for 44px circular tactile pill buttons with comfortable margins. */
+const COLLAPSED_WIDTH_CLASS = 'lg:w-[5.25rem]';
+
+function isNavItemActive(
+  itemHref: string,
+  pathname: string,
+  currentMode: string | null,
+  exact?: boolean,
+): boolean {
+  const [itemPath, itemQuery] = itemHref.split('?');
+  const itemParams = new URLSearchParams(itemQuery || '');
+  const itemMode = itemParams.get('mode');
+
+  // If this item targets a specific query mode (e.g. /cases/new?mode=voice)
+  if (itemMode) {
+    return pathname === itemPath && currentMode === itemMode;
+  }
+
+  // If current URL has a mode parameter (e.g. ?mode=voice), do not highlight standard item without mode
+  if (currentMode && pathname === itemPath) {
+    return false;
+  }
+
+  // Exact match or /cases/new
+  if (exact || itemPath === '/cases/new') {
+    return pathname === itemPath;
+  }
+
+  // Triage / Review Queue (/cases)
+  // Should match /cases and /cases/[id], but NOT /cases/new or /cases/assigned
+  if (itemPath === '/cases') {
+    if (pathname === '/cases') return true;
+    if (pathname.startsWith('/cases/')) {
+      const rest = pathname.slice('/cases/'.length);
+      if (
+        rest === 'new' ||
+        rest.startsWith('new/') ||
+        rest === 'assigned' ||
+        rest.startsWith('assigned/')
+      ) {
+        return false;
+      }
+      return true;
+    }
+    return false;
+  }
+
+  return pathname === itemPath || pathname.startsWith(`${itemPath}/`);
+}
+
+interface NavLinksProps {
+  sections: NavSection[];
+  counts: ShellCounts;
+  collapsed: boolean;
+}
+
+function NavLinksList({
+  sections,
+  counts,
+  collapsed,
+  currentMode,
+}: NavLinksProps & { currentMode: string | null }) {
+  const pathname = usePathname();
+
+  return (
+    <>
+      {sections.map((section) => (
+        <div key={section.title} className="mb-4">
+          <p
+            className={cn(
+              'px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.11em] text-muted-foreground',
+              collapsed && 'lg:hidden',
+            )}
+          >
+            {section.title}
+          </p>
+          {/* Collapsed: a small tactile pill divider */}
+          <span
+            aria-hidden
+            className={cn(
+              'hidden h-[2px] w-6 rounded-full bg-card-border/80',
+              collapsed && 'lg:mx-auto lg:mb-2.5 lg:mt-1 lg:block',
+            )}
+          />
+          <ul className="space-y-1">
+            {section.items.map((item) => {
+              const active = isNavItemActive(item.href, pathname, currentMode, item.exact);
+              const count = item.badgeKey ? counts[item.badgeKey] : 0;
+              const Icon = navIcon(item.iconKey);
+              const urgent = item.badgeKey === 'urgent' && count > 0;
+
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    prefetch={false}
+                    aria-current={active ? 'page' : undefined}
+                    title={count > 0 ? `${item.label} (${count})` : item.label}
+                    className={cn(
+                      'group relative flex items-center transition-all duration-200',
+                      collapsed
+                        ? 'size-11 mx-auto justify-center rounded-full'
+                        : 'rounded-2xl px-3.5 py-2.5 text-sm gap-3',
+                      active
+                        ? 'bg-[#1d1e23] font-semibold text-white shadow-md dark:bg-white dark:text-[#1d1e23] hover:scale-105 active:scale-95'
+                        : 'text-muted-foreground hover:bg-secondary hover:text-foreground hover:-translate-y-0.5 active:scale-95',
+                    )}
+                  >
+                    <Icon
+                      className={cn(
+                        'size-5 shrink-0 transition-transform group-hover:scale-110',
+                        active
+                          ? 'text-white dark:text-[#1d1e23]'
+                          : 'text-muted-foreground group-hover:text-foreground',
+                      )}
+                      aria-hidden
+                    />
+                    <span className={cn('truncate font-medium', collapsed && 'lg:hidden')}>
+                      {item.label}
+                    </span>
+                    {count > 0 ? (
+                      <span
+                        className={cn(
+                          'rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums',
+                          collapsed
+                            ? 'absolute -right-0.5 -top-0.5 flex size-4.5 min-w-4.5 items-center justify-center p-0 text-[9px] ring-2 ring-card shadow-sm'
+                            : 'ml-auto',
+                          urgent
+                            ? 'bg-red-500 text-white animate-pulse'
+                            : 'bg-primary text-white',
+                        )}
+                      >
+                        {count > 99 ? '99+' : count}
+                      </span>
+                    ) : null}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </>
+  );
+}
+
+function NavLinksWithSearchParams(props: NavLinksProps) {
+  const searchParams = useSearchParams();
+  const currentMode = searchParams.get('mode');
+  return <NavLinksList {...props} currentMode={currentMode} />;
+}
+
+function NavLinks(props: NavLinksProps) {
+  return (
+    <React.Suspense fallback={<NavLinksList {...props} currentMode={null} />}>
+      <NavLinksWithSearchParams {...props} />
+    </React.Suspense>
+  );
+}
 
 export function Sidebar({ counts, sections }: { counts: ShellCounts; sections: NavSection[] }) {
   const pathname = usePathname();
@@ -130,7 +285,7 @@ export function Sidebar({ counts, sections }: { counts: ShellCounts; sections: N
       <button
         type="button"
         onClick={() => setMobileOpen(true)}
-        className="fixed bottom-5 left-5 z-40 flex size-12 items-center justify-center rounded-full bg-[image:var(--gradient-brand)] text-primary-foreground shadow-lg ring-1 ring-white/10 transition-transform hover:scale-105 lg:hidden"
+        className="fixed bottom-5 left-5 z-40 flex size-12 items-center justify-center rounded-full bg-[#1d1e23] text-white shadow-xl ring-1 ring-white/10 transition-transform hover:scale-105 lg:hidden"
         aria-label="Open navigation menu"
       >
         <Menu className="size-5" />
@@ -146,11 +301,7 @@ export function Sidebar({ counts, sections }: { counts: ShellCounts; sections: N
 
       <aside
         className={cn(
-          // Mobile: a fixed slide-in drawer. Desktop (lg+): sticky — the rail
-          // stays pinned to the viewport while the page content scrolls, and
-          // its own nav area scrolls independently if a role's menu is long.
-          // Collapsed (lg+ only): an icon rail, with the same sticky behaviour.
-          'fixed inset-y-0 left-0 z-50 flex w-[17rem] shrink-0 flex-col overflow-hidden bg-sidebar text-sidebar-foreground transition-all duration-300 ease-out',
+          'fixed inset-y-0 left-0 z-50 flex w-[17rem] shrink-0 flex-col overflow-hidden bg-card/85 backdrop-blur-2xl border-r border-card-border/80 text-foreground transition-all duration-300 ease-out shadow-sm',
           'lg:sticky lg:inset-y-auto lg:top-0 lg:h-screen lg:translate-x-0',
           collapsed ? COLLAPSED_WIDTH_CLASS : 'lg:w-[17rem]',
           mobileOpen ? 'translate-x-0' : '-translate-x-full',
@@ -158,16 +309,10 @@ export function Sidebar({ counts, sections }: { counts: ShellCounts; sections: N
         aria-label="Main navigation"
         data-collapsed={collapsed || undefined}
       >
-        {/* A faint brand glow so the sidebar reads as a surface, not a flat slab. */}
-        <span
-          aria-hidden
-          className="pointer-events-none absolute -left-16 top-0 h-48 w-48 rounded-full bg-[var(--sidebar-glow)] blur-3xl"
-        />
-
         <div
           className={cn(
             'relative flex h-16 items-center justify-between gap-2 px-5',
-            collapsed && 'lg:h-auto lg:flex-col lg:justify-center lg:gap-1.5 lg:px-2 lg:py-3',
+            collapsed && 'lg:h-auto lg:flex-col lg:justify-center lg:gap-2 lg:px-2 lg:py-4',
           )}
         >
           <Link
@@ -175,7 +320,12 @@ export function Sidebar({ counts, sections }: { counts: ShellCounts; sections: N
             aria-label="Novum Triage — home"
             className={cn('flex min-w-0 items-center gap-2.5', collapsed && 'lg:justify-center')}
           >
-            <NovumIcon size={32} className="shrink-0 rounded-xl shadow-sm" />
+            <div className={cn(
+              'flex items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-primary-hover shadow-sm',
+              collapsed ? 'size-11' : 'size-9',
+            )}>
+              <NovumIcon size={collapsed ? 22 : 20} className="shrink-0 text-white" />
+            </div>
             <span
               className={cn(
                 'truncate text-[0.9375rem] font-semibold tracking-[-0.01em]',
@@ -194,7 +344,10 @@ export function Sidebar({ counts, sections }: { counts: ShellCounts; sections: N
               aria-expanded={!collapsed}
               aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               title={collapsed ? 'Expand sidebar (Ctrl+B)' : 'Collapse sidebar (Ctrl+B)'}
-              className="hidden size-7 items-center justify-center rounded-md text-sidebar-muted transition-colors hover:bg-white/10 hover:text-sidebar-foreground lg:inline-flex"
+              className={cn(
+                'items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground hidden lg:inline-flex',
+                collapsed ? 'size-8 border border-card-border/60 bg-card/60 shadow-xs' : 'size-7',
+              )}
             >
               {collapsed ? (
                 <PanelLeftOpen className="size-4" aria-hidden />
@@ -206,7 +359,7 @@ export function Sidebar({ counts, sections }: { counts: ShellCounts; sections: N
             <button
               type="button"
               onClick={() => setMobileOpen(false)}
-              className="rounded-md p-1 text-sidebar-muted transition-colors hover:text-sidebar-foreground lg:hidden"
+              className="rounded-full p-1 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground lg:hidden"
               aria-label="Close navigation menu"
             >
               <X className="size-4" />
@@ -214,100 +367,27 @@ export function Sidebar({ counts, sections }: { counts: ShellCounts; sections: N
           </div>
         </div>
 
-        <nav className="relative flex-1 overflow-y-auto scroll-slim px-3 py-2">
-          {sections.map((section) => (
-            <div key={section.title} className="mb-5">
-              <p
-                className={cn(
-                  'px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.11em] text-sidebar-muted',
-                  collapsed && 'lg:hidden',
-                )}
-              >
-                {section.title}
-              </p>
-              {/* Collapsed: a small divider stands in for the section title. */}
-              <span
-                aria-hidden
-                className={cn(
-                  'hidden h-px w-8 rounded-full bg-sidebar-border',
-                  collapsed && 'lg:mx-auto lg:mb-2 lg:mt-1 lg:block',
-                )}
-              />
-              <ul className="space-y-0.5">
-                {section.items.map((item) => {
-                  const active = item.exact
-                    ? pathname === item.href
-                    : pathname === item.href || pathname.startsWith(`${item.href}/`);
-                  const count = item.badgeKey ? counts[item.badgeKey] : 0;
-                  const Icon = navIcon(item.iconKey);
-                  const urgent = item.badgeKey === 'urgent' && count > 0;
-
-                  return (
-                    <li key={item.href}>
-                      <Link
-                        href={item.href}
-                        prefetch={false}
-                        aria-current={active ? 'page' : undefined}
-                        title={collapsed ? item.label : undefined}
-                        className={cn(
-                          'group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-all duration-150',
-                          collapsed && 'lg:justify-center lg:gap-0 lg:px-0',
-                          active
-                            ? 'bg-sidebar-accent font-medium text-white shadow-sm'
-                            : 'text-sidebar-foreground/75 hover:bg-sidebar-accent/50 hover:text-white',
-                        )}
-                      >
-                        {/* Active rail: a bright gradient bar, the modern tell. */}
-                        {active ? (
-                          <span
-                            aria-hidden
-                            className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-[image:var(--gradient-brand)]"
-                          />
-                        ) : null}
-                        <Icon
-                          className={cn(
-                            'size-4 shrink-0 transition-colors',
-                            active ? 'text-white' : 'text-sidebar-muted group-hover:text-white',
-                          )}
-                          aria-hidden
-                        />
-                        <span className={cn('truncate', collapsed && 'lg:hidden')}>
-                          {item.label}
-                        </span>
-                        {count > 0 ? (
-                          <span
-                            className={cn(
-                              'rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums',
-                              collapsed &&
-                                'lg:absolute lg:right-1 lg:top-0.5 lg:ml-0 lg:px-1 lg:py-0 lg:text-[9px] lg:leading-[14px]',
-                              !collapsed && 'ml-auto',
-                              urgent
-                                ? 'bg-red-500/25 text-red-200 ring-1 ring-inset ring-red-400/30'
-                                : 'bg-white/10 text-sidebar-foreground/90',
-                            )}
-                          >
-                            {count > 99 ? '99+' : count}
-                          </span>
-                        ) : null}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
+        <nav
+          className={cn(
+            'relative flex-1 overflow-x-hidden px-2.5 py-2',
+            collapsed
+              ? 'overflow-y-auto no-scrollbar [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden'
+              : 'overflow-y-auto scroll-slim',
+          )}
+        >
+          <NavLinks sections={sections} counts={counts} collapsed={collapsed} />
         </nav>
 
         <div className={cn('relative p-3', collapsed && 'lg:px-2')}>
           <div
             className={cn(
-              'rounded-xl border border-sidebar-border bg-white/[0.03]',
+              'rounded-2xl border border-card-border/70 bg-secondary/60 backdrop-blur-sm',
               collapsed ? 'lg:flex lg:justify-center lg:p-2.5' : 'p-3.5',
             )}
           >
             <p
               className={cn(
-                'flex items-center gap-1.5 text-[11px] font-semibold text-primary/90',
+                'flex items-center gap-1.5 text-[11px] font-semibold text-primary',
                 collapsed && 'lg:justify-center',
               )}
               title={
@@ -316,12 +396,12 @@ export function Sidebar({ counts, sections }: { counts: ShellCounts; sections: N
                   : undefined
               }
             >
-              <ShieldAlert className="size-3.5 shrink-0" aria-hidden />
+              <ShieldAlert className="size-4 shrink-0" aria-hidden />
               <span className={cn(collapsed && 'lg:hidden')}>Novum Triage</span>
             </p>
             <p
               className={cn(
-                'mt-1.5 text-[10px] leading-relaxed text-sidebar-muted',
+                'mt-1.5 text-[10px] leading-relaxed text-muted-foreground',
                 collapsed && 'lg:hidden',
               )}
             >
@@ -371,7 +451,7 @@ export function Topbar({ user }: { user: ShellUser }) {
   }
 
   return (
-    <header className="glass sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-border px-5">
+    <header className="glass sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-border/80 px-6 backdrop-blur-xl">
       <div className="min-w-0">
         <p className="truncate text-sm font-semibold tracking-[-0.01em]">
           {ROLE_LABELS[user.roleKey]}
@@ -385,10 +465,10 @@ export function Topbar({ user }: { user: ShellUser }) {
         {user.capabilities.includes('case:create') ? (
           <Link
             href="/cases/new?mode=voice"
-            className="hidden items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/10 px-2.5 py-1.5 text-xs font-semibold text-primary transition-all hover:bg-primary/20 hover:border-primary/60 sm:inline-flex shadow-sm"
+            className="hidden items-center gap-1.5 rounded-full bg-[#1d1e23] px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition-all hover:bg-[#2b2d35] hover:-translate-y-0.5 sm:inline-flex"
             title="Start AI Voice Triage Intake"
           >
-            <Mic className="size-3.5 text-primary" aria-hidden />
+            <Mic className="size-3.5 text-white" aria-hidden />
             <span>Voice Intake</span>
           </Link>
         ) : null}
@@ -401,7 +481,7 @@ export function Topbar({ user }: { user: ShellUser }) {
               <button
                 type="button"
                 disabled={switching}
-                className="hidden items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:bg-secondary hover:text-foreground sm:inline-flex"
+                className="hidden items-center gap-1.5 rounded-full border border-border bg-card/60 backdrop-blur-sm px-3 py-1.5 text-xs font-medium text-muted-foreground transition-all hover:border-primary/40 hover:bg-secondary hover:text-foreground sm:inline-flex"
               >
                 <RefreshCw className={cn('size-3.5', switching && 'animate-spin')} aria-hidden />
                 Switch Role
@@ -435,7 +515,7 @@ export function Topbar({ user }: { user: ShellUser }) {
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              className="flex items-center gap-2.5 rounded-lg py-1 pl-1 pr-2 transition-colors hover:bg-secondary"
+              className="flex items-center gap-2.5 rounded-full border border-border/60 bg-card/60 backdrop-blur-sm py-1 pl-1 pr-3 transition-colors hover:bg-secondary"
               aria-label="Account menu"
             >
               <span className="flex size-8 items-center justify-center rounded-full bg-[image:var(--gradient-brand)] text-xs font-semibold text-white shadow-sm">

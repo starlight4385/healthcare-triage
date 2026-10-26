@@ -39,7 +39,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <div className="flex min-w-0 flex-1 flex-col">
         <DisclaimerBar />
         <Topbar user={shellUser} />
-        <main className="min-w-0 flex-1 bg-background p-4 lg:p-6">{children}</main>
+        <main className="min-w-0 flex-1 bg-transparent p-4 lg:p-8 flex justify-center">
+          <div className="w-full max-w-[1440px] space-y-6">{children}</div>
+        </main>
       </div>
     </div>
   );

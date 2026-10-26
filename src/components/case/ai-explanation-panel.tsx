@@ -22,11 +22,9 @@ import {
   AI_REVIEW_BANNER,
   ROLE_LABELS,
   SOURCE_LABELS,
-  TRIAGE_CATEGORY_META,
   URGENCY_SIGNAL_STATEMENT,
   languageLabel,
   type RoleKey,
-  type TriageCategory,
 } from '@/lib/constants';
 import { formatDateTime } from '@/lib/utils';
 import type { CaseDetail } from '@/server/queries';

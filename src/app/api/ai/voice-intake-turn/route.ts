@@ -1,6 +1,7 @@
 import 'server-only';
 
-import { ok, failure } from '@/lib/api';
+import { ok, failure, getClientIp } from '@/lib/api';
+import { checkRateLimit } from '@/lib/rateLimit';
 import {
   isGeminiConfigured,
   processVoiceIntakeTurn,
@@ -12,6 +13,21 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
+  const clientIp = getClientIp(request) ?? 'anonymous';
+  const limit = checkRateLimit(clientIp, {
+    bucketName: 'ai-voice-turn',
+    windowMs: 60 * 1000,
+    maxRequests: 35,
+  });
+  if (!limit.allowed) {
+    return failure(
+      429,
+      'RATE_LIMITED',
+      `Too many voice turns. Please wait ${limit.resetInSeconds} seconds before speaking again.`,
+      { details: { resetInSeconds: limit.resetInSeconds } },
+    );
+  }
+
   if (!isGeminiConfigured()) {
     return failure(503, 'AI_UNAVAILABLE', 'Gemini AI service is not configured.');
   }

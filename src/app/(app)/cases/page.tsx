@@ -5,12 +5,11 @@ import { listCases, type CaseScope } from '@/server/queries';
 import { CaseQueue } from '@/components/case/case-queue';
 
 /**
- * /cases — the triage queue.
+ * /cases — the OPD Triage Queue.
  *
- * The scope is decided HERE, on the server, from the caller's capabilities —
- * never from the query string. A facility-scoped role sees its own facility; an
- * oversight role sees every facility; a patient (who is routed to the portal)
- * would only ever see their own cases.
+ * Clinically partitioned: Red (Immediate) and Orange (Very Urgent) life threats
+ * bypass this queue and go directly to /emergency (Emergency Department).
+ * This queue handles Track 2: OPD outpatient review (Yellow, Green, and Blue).
  */
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -28,34 +27,45 @@ export default async function CasesPage({ searchParams }: { searchParams: Search
   const status = first(sp.status)?.trim() || undefined;
   const category = first(sp.category)?.trim() || undefined;
   const search = first(sp.q)?.trim() || undefined;
-  const urgentOnly = first(sp.urgent) === 'true';
   const mine = first(sp.mine) === 'true';
 
   const canReadAll = user.capabilities.includes('case:read:all');
   const scope: CaseScope = mine ? 'assigned' : canReadAll ? 'all' : 'facility';
 
-  const { cases, total } = await listCases({
-    scope,
-    userId: user.id,
-    facilityId: user.facilityId,
-    statuses: status ? [status] : undefined,
-    categories: category ? [category] : undefined,
-    search,
-    urgentOnly,
-    take: 100,
-    sort: 'recent',
-  });
+  // Fetch OPD cases (excluding Red & Orange) and count active emergencies in parallel
+  const [{ cases, total }, { total: emergencyCount }] = await Promise.all([
+    listCases({
+      scope,
+      userId: user.id,
+      facilityId: user.facilityId,
+      statuses: status ? [status] : undefined,
+      categories: category ? [category] : undefined,
+      search,
+      opdOnly: true, // EXCLUDE Red & Orange from OPD Triage Queue
+      take: 100,
+      sort: 'recent',
+    }),
+    listCases({
+      scope,
+      userId: user.id,
+      facilityId: user.facilityId,
+      emergencyOnly: true, // Query count of emergencies for top banner
+      take: 1,
+    }),
+  ]);
 
   return (
     <CaseQueue
       rows={cases}
       total={total}
-      title="Triage queue"
-      description={`Cases waiting to be routed and reviewed${
-        canReadAll ? ' across every facility' : ` at ${user.facilityName ?? 'your facility'}`
-      }.`}
+      title="OPD Triage Queue"
+      description={`Outpatient cases waiting for priority review and clinical routing${
+        canReadAll ? ' across all facilities' : ` at ${user.facilityName ?? 'your facility'}`
+      }. Acute red and orange emergencies bypass this queue directly to the Emergency Department.`}
       canCreate={user.capabilities.includes('case:create')}
-      initialFilters={{ status, category, q: search, mine, urgent: urgentOnly }}
+      initialFilters={{ status, category, q: search, mine }}
+      opdOnly={true}
+      emergencyCount={emergencyCount}
     />
   );
 }

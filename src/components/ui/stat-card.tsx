@@ -40,9 +40,9 @@ export function StatCard({
   const body = (
     <div
       className={cn(
-        'group relative h-full overflow-hidden rounded-xl border bg-card p-4 shadow-sm transition-all duration-200',
-        emphasis ? 'ring-gradient border-transparent' : 'border-card-border',
-        href && 'hover:-translate-y-0.5 hover:shadow-lg',
+        'group relative h-full overflow-hidden rounded-2xl border bg-card/85 backdrop-blur-md p-5 shadow-sm transition-all duration-200',
+        emphasis ? 'ring-gradient border-transparent' : 'border-card-border/80',
+        href && 'hover:-translate-y-1 hover:shadow-xl hover:border-[var(--ring)]/40',
       )}
     >
       {/* A wash of the tone colour, so a coloured KPI reads instantly. */}
@@ -93,7 +93,7 @@ export function StatCard({
         {icon ? (
           <span
             className={cn(
-              'shrink-0 rounded-lg p-2 ring-1 ring-inset [&_svg]:size-4',
+              'flex size-10 shrink-0 items-center justify-center rounded-full ring-1 ring-inset [&_svg]:size-5 shadow-xs transition-transform duration-200 group-hover:scale-105',
               t.badge,
             )}
             aria-hidden
@@ -134,33 +134,42 @@ export function Sparkline({
   stroke?: string;
 }) {
   const w = 100;
-  const h = 22;
+  const h = 24;
   const min = Math.min(...values);
   const max = Math.max(...values);
   const span = max - min || 1;
 
   const points = values.map((v, i) => {
     const x = (i / (values.length - 1)) * w;
-    const y = h - ((v - min) / span) * (h - 4) - 2;
-    return `${x.toFixed(2)},${y.toFixed(2)}`;
+    const y = h - ((v - min) / span) * (h - 6) - 3;
+    return { x, y };
   });
 
-  const d = `M${points.join(' L')}`;
-  const area = `${d} L${w},${h} L0,${h} Z`;
+  // Smooth spline curve using cubic bezier segments for organic waveform flow
+  let d = `M ${points[0].x.toFixed(2)},${points[0].y.toFixed(2)}`;
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[i];
+    const p1 = points[i + 1];
+    const dx = (p1.x - p0.x) * 0.45;
+    d += ` C ${(p0.x + dx).toFixed(2)},${p0.y.toFixed(2)} ${(p1.x - dx).toFixed(2)},${p1.y.toFixed(2)} ${p1.x.toFixed(2)},${p1.y.toFixed(2)}`;
+  }
+
+  const lastPoint = points[points.length - 1];
+  const area = `${d} L ${w},${h} L 0,${h} Z`;
   const id = React.useId();
 
   return (
     <svg
       viewBox={`0 0 ${w} ${h}`}
       preserveAspectRatio="none"
-      className={cn('h-6 w-full text-primary', className)}
+      className={cn('h-7 w-full text-primary overflow-visible', className)}
       aria-hidden
       focusable="false"
     >
       <defs>
         <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={stroke} stopOpacity="0.22" />
-          <stop offset="100%" stopColor={stroke} stopOpacity="0" />
+          <stop offset="0%" stopColor={stroke} stopOpacity="0.28" />
+          <stop offset="100%" stopColor={stroke} stopOpacity="0.0" />
         </linearGradient>
       </defs>
       <path d={area} fill={`url(#${id})`} />
@@ -168,11 +177,22 @@ export function Sparkline({
         d={d}
         fill="none"
         stroke={stroke}
-        strokeWidth="1.75"
+        strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"
         vectorEffect="non-scaling-stroke"
+        className="transition-all duration-700 ease-out"
       />
+      {lastPoint ? (
+        <circle
+          cx={lastPoint.x}
+          cy={lastPoint.y}
+          r={2.2}
+          fill={stroke}
+          className="chart-pulse-dot"
+          vectorEffect="non-scaling-stroke"
+        />
+      ) : null}
     </svg>
   );
 }
@@ -192,11 +212,11 @@ export function SectionHeading({
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
         {eyebrow ? (
-          <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.09em] text-primary">
+          <p className="mb-1 today-date-badge text-primary">
             {eyebrow}
           </p>
         ) : null}
-        <h1 className="display-2 text-foreground">{title}</h1>
+        <h1 className="hero-greeting text-foreground">{title}</h1>
         {description ? (
           <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-muted-foreground">
             {description}
