@@ -41,7 +41,9 @@ export function StatCard({
     <div
       className={cn(
         'group relative h-full overflow-hidden rounded-2xl border bg-card p-5 shadow-sm transition-all duration-200',
-        emphasis ? 'ring-gradient border-transparent' : 'border-card-border/80',
+        emphasis
+          ? 'border-red-500/40 bg-red-500/[0.03] dark:border-red-500/50 dark:bg-red-500/[0.08] shadow-[0_8px_24px_-10px_rgba(239,68,68,0.28)] ring-1 ring-red-500/20'
+          : 'border-card-border/80 hover:border-card-border',
         href && 'hover:-translate-y-1 hover:shadow-xl hover:border-[var(--ring)]/40',
       )}
     >
@@ -49,25 +51,37 @@ export function StatCard({
       <span
         aria-hidden
         className={cn(
-          'pointer-events-none absolute -right-8 -top-10 size-28 rounded-full opacity-[0.07] blur-2xl transition-opacity duration-300 group-hover:opacity-[0.13]',
+          'pointer-events-none absolute -right-8 -top-10 size-28 rounded-full opacity-[0.08] blur-2xl transition-opacity duration-300 group-hover:opacity-[0.16]',
           t.solid,
         )}
       />
 
       <div className="relative flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[11px] font-semibold uppercase tracking-[0.07em] text-muted-foreground">
-            {label}
-          </p>
+          <div className="flex items-center gap-1.5">
+            {emphasis && tone === 'urgent' ? (
+              <span className="size-2 rounded-full bg-red-500 animate-pulse shrink-0" aria-hidden />
+            ) : null}
+            <p className="truncate text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground/90">
+              {label}
+            </p>
+          </div>
 
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-[1.75rem] font-semibold leading-none tabular-nums tracking-[-0.02em]">
+          <div className="mt-2.5 flex items-baseline gap-2">
+            <span
+              className={cn(
+                'font-bold leading-none tabular-nums tracking-tight',
+                emphasis
+                  ? 'text-3xl sm:text-[2rem] text-red-600 dark:text-red-400'
+                  : 'text-2xl sm:text-[1.875rem] text-foreground',
+              )}
+            >
               {value}
             </span>
             {typeof trend === 'number' ? (
               <span
                 className={cn(
-                  'inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums',
+                  'inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums',
                   trend > 0
                     ? 'bg-[var(--destructive-subtle)] text-[var(--destructive)]'
                     : trend < 0
@@ -87,13 +101,13 @@ export function StatCard({
             ) : null}
           </div>
 
-          {hint ? <p className="mt-1.5 text-xs text-muted-foreground">{hint}</p> : null}
+          {hint ? <p className="mt-2 text-xs font-medium text-muted-foreground">{hint}</p> : null}
         </div>
 
         {icon ? (
           <span
             className={cn(
-              'flex size-10 shrink-0 items-center justify-center rounded-full ring-1 ring-inset [&_svg]:size-5 shadow-xs transition-transform duration-200 group-hover:scale-105',
+              'flex size-11 shrink-0 items-center justify-center rounded-2xl ring-1 ring-inset [&_svg]:size-5 shadow-xs transition-transform duration-200 group-hover:scale-105',
               t.badge,
             )}
             aria-hidden

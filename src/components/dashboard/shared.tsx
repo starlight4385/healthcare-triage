@@ -204,7 +204,13 @@ export function CaseRow({ item, showQueueTime = true }: { item: CaseListItem; sh
             <CategoryBadge category={item.triageCategory} />
             <StatusBadge status={item.status} />
             {unacknowledged > 0 ? (
-              <CountPill count={unacknowledged} tone="urgent" label="Unacknowledged urgency flags" />
+              <span
+                className="inline-flex items-center gap-1.5 rounded-full bg-red-500/10 px-2 py-0.5 text-[10px] font-bold text-red-600 dark:text-red-400 ring-1 ring-inset ring-red-500/30 shadow-2xs"
+                title={`${unacknowledged} unacknowledged urgency flag${unacknowledged > 1 ? 's' : ''}`}
+              >
+                <span className="size-1.5 rounded-full bg-red-500 animate-pulse" aria-hidden />
+                {unacknowledged} Critical Flag{unacknowledged > 1 ? 's' : ''}
+              </span>
             ) : null}
           </div>
 
@@ -267,12 +273,21 @@ export function CaseListPanel({
   showQueueTime?: boolean;
   className?: string;
 }) {
+  const defaultAction =
+    tone === 'danger' && cases.length > 0 ? (
+      <Badge tone="urgent" dot className="font-semibold shadow-2xs">
+        {cases.length} active flag{cases.length > 1 ? 's' : ''}
+      </Badge>
+    ) : (
+      <Badge variant="outline">{cases.length}</Badge>
+    );
+
   return (
     <Panel
       title={title}
       hint={hint}
       icon={icon}
-      action={action ?? <Badge variant="outline">{cases.length}</Badge>}
+      action={action ?? defaultAction}
       tone={tone}
       className={className}
       bodyClassName={cases.length === 0 ? undefined : 'p-0'}

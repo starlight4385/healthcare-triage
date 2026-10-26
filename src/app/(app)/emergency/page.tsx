@@ -95,7 +95,7 @@ export default async function EmergencyDepartmentPage({ searchParams }: { search
               <span className="text-[10px] font-medium text-muted-foreground">&lt; 5 min</span>
             </div>
             <div className="mt-1 flex items-baseline gap-2">
-              <span className="text-2xl font-bold text-foreground">{redCount}</span>
+              <span className="text-2xl font-bold tabular-nums tracking-tight text-foreground">{redCount}</span>
               <span className="text-[11px] text-muted-foreground">critical cases</span>
             </div>
           </div>
@@ -106,7 +106,7 @@ export default async function EmergencyDepartmentPage({ searchParams }: { search
               <span className="text-[10px] font-medium text-muted-foreground">&lt; 15 min</span>
             </div>
             <div className="mt-1 flex items-baseline gap-2">
-              <span className="text-2xl font-bold text-foreground">{orangeCount}</span>
+              <span className="text-2xl font-bold tabular-nums tracking-tight text-foreground">{orangeCount}</span>
               <span className="text-[11px] text-muted-foreground">urgent cases</span>
             </div>
           </div>

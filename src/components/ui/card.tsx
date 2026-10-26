@@ -85,8 +85,8 @@ const PANEL_TONES: Record<PanelTone, { wrap: string; header: string; icon: strin
     icon: 'text-violet-500',
   },
   danger: {
-    wrap: 'border-red-200/80 bg-gradient-to-b from-red-50/70 to-card dark:border-red-500/25 dark:from-red-500/[0.07]',
-    header: 'border-red-200/60 dark:border-red-500/20',
+    wrap: 'border-red-500/30 bg-gradient-to-b from-red-500/[0.04] to-card dark:border-red-500/40 dark:from-red-500/[0.08] shadow-sm',
+    header: 'border-red-500/20 bg-red-500/[0.03] dark:border-red-500/30 dark:bg-red-500/[0.06]',
     icon: 'text-red-500',
   },
   muted: {
