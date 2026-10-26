@@ -265,9 +265,9 @@ export function CaseHeader({ caseRecord }: { caseRecord: CaseDetail }) {
             <span>Waiting {elapsed}</span>
           </span>
 
-          <Button variant="outline" size="sm" onClick={() => window.print()} className="h-8 text-xs font-medium">
+          <Button variant="outline" size="sm" onClick={() => window.print()} className="h-8 text-xs font-medium" aria-label="Print clinical case summary">
             <Printer className="size-3.5" />
-            <span>Print</span>
+            <span>Print summary</span>
           </Button>
 
           {!parked && (

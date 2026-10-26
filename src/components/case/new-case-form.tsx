@@ -957,7 +957,7 @@ export function NewCaseForm({
                   ? 'Attaching documents…'
                   : isPending('process')
                     ? 'Running processing…'
-                    : 'Create case'}
+                    : 'Create & Screen Case'}
           </Button>
         </div>
       </div>

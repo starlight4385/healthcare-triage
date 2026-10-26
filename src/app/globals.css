@@ -310,8 +310,35 @@ body {
 }
 
 /* Tabular numerals wherever a number is compared against another number. */
-.tabular-nums {
+.tabular-nums,
+[data-numeric],
+time {
   font-variant-numeric: tabular-nums;
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11', 'tnum' 1;
+}
+
+/* Browser surface integration: Custom selection, caret, and underlines */
+::selection {
+  background-color: color-mix(in oklab, var(--primary) 24%, transparent);
+  color: var(--foreground);
+}
+
+* {
+  caret-color: var(--primary);
+}
+
+a {
+  text-underline-offset: 3px;
+}
+
+/* Typeset: Balance headings & pretty-wrap prose to avoid orphans/widows */
+h1, h2, h3, h4, h5, h6,
+.display-1, .display-2, .display-3 {
+  text-wrap: balance;
+}
+
+p, li {
+  text-wrap: pretty;
 }
 
 /* Display type: tighter tracking as size grows, the way modern UIs set
@@ -380,6 +407,18 @@ body {
   display: none !important;
   width: 0 !important;
   height: 0 !important;
+}
+
+/* Reduced motion accessibility contract */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 .no-scrollbar {
   -ms-overflow-style: none !important;

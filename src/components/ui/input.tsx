@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils';
  */
 
 const fieldBase =
-  'w-full rounded-2xl border border-input bg-card/90 backdrop-blur-sm px-4 text-sm text-foreground shadow-xs transition-all duration-150 placeholder:text-muted-foreground/80 hover:border-[var(--ring)]/40 focus:border-[var(--ring)] focus:outline-none focus:ring-4 focus:ring-[var(--ring)]/12 disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:border-destructive aria-[invalid=true]:focus:ring-destructive/12';
+  'w-full rounded-2xl border border-input bg-card px-4 text-sm text-foreground shadow-xs transition-all duration-150 placeholder:text-muted-foreground/80 hover:border-[var(--ring)]/40 focus:border-[var(--ring)] focus:outline-none focus:ring-4 focus:ring-[var(--ring)]/12 disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:border-destructive aria-[invalid=true]:focus:ring-destructive/12';
 
 export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(
   ({ className, ...props }, ref) => (
