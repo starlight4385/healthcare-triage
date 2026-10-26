@@ -23,7 +23,7 @@ export function TableFrame({
   return (
     <div
       className={cn(
-        'overflow-hidden rounded-2xl border border-card-border/80 bg-card/85 backdrop-blur-md shadow-sm',
+        'overflow-hidden rounded-2xl border border-card-border/80 bg-card shadow-sm',
         className,
       )}
       {...props}
@@ -55,7 +55,7 @@ export function TableHeader({
       className={cn(
         'bg-muted/50 [&_tr]:border-b [&_tr]:border-border',
         sticky &&
-          '[&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:border-b [&_th]:border-border [&_th]:bg-card/95 [&_th]:backdrop-blur-sm',
+          '[&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:border-b [&_th]:border-border [&_th]:bg-card',
         className,
       )}
       {...props}

@@ -16,7 +16,7 @@ export const Card = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      'rounded-2xl border border-card-border/70 bg-card/85 backdrop-blur-md text-card-foreground shadow-sm transition-all duration-200',
+      'rounded-2xl border border-card-border/70 bg-card text-card-foreground shadow-sm transition-all duration-200',
       interactive &&
         'cursor-pointer hover:-translate-y-1 hover:border-[var(--ring)]/40 hover:shadow-xl active:translate-y-0 active:scale-[0.995]',
       className,
@@ -123,7 +123,7 @@ export function Panel({
   const t = PANEL_TONES[tone];
 
   return (
-    <section className={cn('overflow-hidden rounded-2xl border shadow-sm backdrop-blur-md', t.wrap, className)}>
+    <section className={cn('overflow-hidden rounded-2xl border bg-card shadow-sm', t.wrap, className)}>
       <header
         className={cn('flex items-start justify-between gap-3 border-b px-5 py-3.5', t.header)}
       >

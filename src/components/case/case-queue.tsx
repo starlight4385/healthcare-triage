@@ -243,7 +243,7 @@ export function CaseQueue({
       />
 
       {/* ------------------------------------------------------------ filters -- */}
-      <div className="no-print space-y-3.5 rounded-2xl border border-card-border/80 bg-card/85 backdrop-blur-md p-4 shadow-sm">
+      <div className="no-print space-y-3.5 rounded-2xl border border-card-border/80 bg-card p-4 shadow-sm">
         {opdOnly ? (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-500/25 bg-red-500/5 px-3.5 py-2.5 text-xs shadow-2xs">
             <div className="flex items-center gap-2 text-foreground">

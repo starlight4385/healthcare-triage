@@ -40,7 +40,7 @@ export function StatCard({
   const body = (
     <div
       className={cn(
-        'group relative h-full overflow-hidden rounded-2xl border bg-card/85 backdrop-blur-md p-5 shadow-sm transition-all duration-200',
+        'group relative h-full overflow-hidden rounded-2xl border bg-card p-5 shadow-sm transition-all duration-200',
         emphasis ? 'ring-gradient border-transparent' : 'border-card-border/80',
         href && 'hover:-translate-y-1 hover:shadow-xl hover:border-[var(--ring)]/40',
       )}

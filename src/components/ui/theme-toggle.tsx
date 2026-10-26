@@ -52,6 +52,22 @@ function setTheme(theme: Theme) {
   window.dispatchEvent(new Event(CHANGE_EVENT));
 }
 
+function getResolvedIsDark(theme: Theme): boolean {
+  if (theme === 'dark') return true;
+  if (theme === 'light') return false;
+  return typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
+
+function getThemeRevealDuration(): number {
+  if (typeof window === 'undefined') return 550;
+  const raw = getComputedStyle(document.documentElement)
+    .getPropertyValue('--theme-reveal-duration')
+    .trim();
+  if (raw.endsWith('ms')) return parseFloat(raw);
+  if (raw.endsWith('s')) return parseFloat(raw) * 1000;
+  return 550;
+}
+
 let isTransitioning = false;
 
 /**
@@ -63,7 +79,18 @@ export function setThemeWithRipple(newTheme: Theme, event?: React.MouseEvent<HTM
   if (typeof window === 'undefined') return;
 
   const currentTheme = getSnapshot();
-  if (currentTheme === newTheme || isTransitioning) return;
+  const currentIsDark = getResolvedIsDark(currentTheme);
+  const nextIsDark = getResolvedIsDark(newTheme);
+
+  // If already in progress, ignore duplicate clicks
+  if (isTransitioning) return;
+
+  // If the visual mode is already identical (e.g. system is dark, and user clicks dark),
+  // update the preference directly without running a redundant animation glitch
+  if (currentTheme === newTheme || currentIsDark === nextIsDark) {
+    setTheme(newTheme);
+    return;
+  }
 
   const doc = document as unknown as {
     startViewTransition?: (callback: () => void | Promise<void>) => {
@@ -79,50 +106,53 @@ export function setThemeWithRipple(newTheme: Theme, event?: React.MouseEvent<HTM
     return;
   }
 
-  // Calculate coordinates of the click or fall back to center of screen
-  let x = window.innerWidth / 2;
-  let y = window.innerHeight / 2;
+  // Calculate coordinates centered on the clicked button (clean integers to avoid sub-pixel jitter)
+  let x = Math.round(window.innerWidth / 2);
+  let y = Math.round(window.innerHeight / 2);
 
   if (event && event.currentTarget) {
     const rect = event.currentTarget.getBoundingClientRect();
-    x = rect.left + rect.width / 2;
-    y = rect.top + rect.height / 2;
+    x = Math.round(rect.left + rect.width / 2);
+    y = Math.round(rect.top + rect.height / 2);
+  } else if (event && typeof event.clientX === 'number' && event.clientX > 0) {
+    x = Math.round(event.clientX);
+    y = Math.round(event.clientY);
   }
 
-  // Distance to the farthest viewport corner from (x, y)
-  const endRadius = Math.hypot(
-    Math.max(x, window.innerWidth - x),
-    Math.max(y, window.innerHeight - y),
-  );
+  // Distance to the farthest viewport corner from (x, y) + safe margin to guarantee full coverage
+  const endRadius =
+    Math.ceil(
+      Math.hypot(
+        Math.max(x, window.innerWidth - x),
+        Math.max(y, window.innerHeight - y),
+      ),
+    ) + 20;
 
-  // Set CSS variables on documentElement immediately so ::view-transition-new(root)
-  // starts at circle(0px) on frame 0, preventing any flash or initial frame drop
-  document.documentElement.style.setProperty('--reveal-x', `${x.toFixed(1)}px`);
-  document.documentElement.style.setProperty('--reveal-y', `${y.toFixed(1)}px`);
-  document.documentElement.style.setProperty('--reveal-r', `${endRadius.toFixed(1)}px`);
+  const duration = getThemeRevealDuration();
 
   isTransitioning = true;
+  document.documentElement.classList.add('theme-transitioning');
 
   try {
     const transition = doc.startViewTransition(() => {
-      setTheme(newTheme);
+      // Synchronously toggle classes on <html> and write to localStorage
+      window.localStorage.setItem(STORAGE_KEY, newTheme);
+      applyTheme(newTheme);
     });
 
     transition.ready
       .then(() => {
-        const isMobile = window.innerWidth < 640;
         document.documentElement.animate(
           {
             clipPath: [
-              `circle(0px at ${x.toFixed(1)}px ${y.toFixed(1)}px)`,
-              `circle(${endRadius.toFixed(1)}px at ${x.toFixed(1)}px ${y.toFixed(1)}px)`,
+              `circle(0px at ${x}px ${y}px)`,
+              `circle(${endRadius}px at ${x}px ${y}px)`,
             ],
           },
           {
-            duration: isMobile ? 320 : 380,
-            easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+            duration,
+            easing: 'ease-out',
             pseudoElement: '::view-transition-new(root)',
-            fill: 'forwards',
           },
         );
       })
@@ -131,12 +161,14 @@ export function setThemeWithRipple(newTheme: Theme, event?: React.MouseEvent<HTM
     transition.finished
       .finally(() => {
         isTransitioning = false;
-        document.documentElement.style.removeProperty('--reveal-x');
-        document.documentElement.style.removeProperty('--reveal-y');
-        document.documentElement.style.removeProperty('--reveal-r');
+        document.documentElement.classList.remove('theme-transitioning');
+        // Dispatch React change event AFTER the visual transition finishes,
+        // so React reconciliation doesn't fight the animation frames
+        window.dispatchEvent(new Event(CHANGE_EVENT));
       });
   } catch {
     isTransitioning = false;
+    document.documentElement.classList.remove('theme-transitioning');
     setTheme(newTheme);
   }
 }
