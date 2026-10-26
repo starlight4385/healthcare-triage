@@ -39,8 +39,23 @@ import {
 } from '@/lib/constants';
 import { parseJsonObject } from '@/lib/json';
 import { formatBytes, formatDateTime } from '@/lib/utils';
-import { FormattedOcrViewer } from '@/components/case/formatted-ocr-viewer';
+import dynamic from 'next/dynamic';
 import type { CaseDetail } from '@/server/queries';
+
+const FormattedOcrViewer = dynamic(
+  () => import('@/components/case/formatted-ocr-viewer').then((mod) => mod.FormattedOcrViewer),
+  {
+    loading: () => (
+      <div className="flex h-32 items-center justify-center rounded-xl border border-border/60 bg-muted/20">
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <Sparkles className="size-3.5 animate-spin text-primary" />
+          <span>Loading clinical viewer...</span>
+        </div>
+      </div>
+    ),
+    ssr: false,
+  },
+);
 
 /**
  * REPORTS, OCR TEXT AND THE HUMAN'S READING OF THEM

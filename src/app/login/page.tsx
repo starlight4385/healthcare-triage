@@ -173,7 +173,6 @@ export default async function LoginPage() {
         className="relative hidden w-[46%] max-w-xl shrink-0 overflow-hidden border-l border-border bg-card lg:flex lg:flex-col lg:justify-between"
       >
         <div className="mesh absolute inset-0" />
-        <div className="grid-texture absolute inset-0 opacity-50 dark:opacity-25" />
 
         <div className="relative flex items-center gap-2.5 p-10">
           <NovumIcon size={36} className="rounded-xl shadow-sm shrink-0" />

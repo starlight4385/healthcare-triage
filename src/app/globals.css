@@ -623,14 +623,6 @@ html.theme-transitioning *::after {
   animation: laser-sweep 2.2s ease-in-out infinite;
 }
 
-/* Fine grid overlay, kept very low contrast so it reads as texture. */
-.grid-texture {
-  background-image:
-    linear-gradient(to right, oklch(0.5 0.02 258 / 0.06) 1px, transparent 1px),
-    linear-gradient(to bottom, oklch(0.5 0.02 258 / 0.06) 1px, transparent 1px);
-  background-size: 44px 44px;
-}
-
 /* --- High-end Chart Animations & Bento Micro-interactions --- */
 @keyframes chart-grow-up {
   from {

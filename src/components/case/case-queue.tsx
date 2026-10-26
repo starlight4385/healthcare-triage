@@ -470,7 +470,7 @@ export function CaseQueue({
                 return (
                   <TableRow
                     key={row.id}
-                    className="cursor-pointer"
+                    className="cursor-pointer [content-visibility:auto] [contain-intrinsic-size:auto_56px]"
                     onClick={() => router.push(`/cases/${row.id}`)}
                     onKeyDown={(event) => {
                       if (event.key === 'Enter') router.push(`/cases/${row.id}`);
